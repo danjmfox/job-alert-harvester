@@ -1404,3 +1404,67 @@ Accepted by the human on 2026-11-16: the eight wordings pinned in the R2 DISTILL
 ### [REF] One slice 03a test moves to slice 03b
 
 Decided by the human on 2026-11-17. The test at `fetch-coverage-integrity.test.mjs:269` (a LinkedIn message with no plain-text part is set aside and named) stays `it.skip` after slice 03a. It needs `toMessage` to stop throwing `gmail.missing-plaintext-body` on an HTML-only resource, which is slice 03b's change, together with the replacement of `gmail-message.test.mjs:39-43` and `gmail-source-list-read.test.mjs:137-146` (H-1). Slice 03b enables it as part of its own cycle, so the 03b skip count is 37 plus this one.
+
+## Wave: DISTILL / [REF] Slice 03c Acceptance Tests (subject filter)
+
+Doc type: Reference. Scope: slice 03c, DR-0025 (a source may narrow its Gmail query by subject, status proposed, tests requested by the human). Date: 2026-11-18. Branch `docs/dr-0025-subject-filter`, cut from `main` holding R1 and R2. Nothing under `src/` was written, nothing was committed, and no existing test was edited. No test calls Gmail, Sheets or any real host, and no real credential or `.cache/` was read: `fetch` runs as a real subprocess against the Gmail loopback fake and every message is invented. Reconciliation passed, 0 contradictions: DR-0025 refines the coverage-commit decision (DR-0022) and leaves its rules 2 and 3 intact, and the earlier waves are silent on subjects. Paradigm functional; Tier A only (no state machine over a domain-rich journey).
+
+### [REF] Scenario list with tags
+
+All in `tests/acceptance/job-alert-harvester/welcome-subject-filter.test.mjs`: 40 tests, 25 RED, 15 green.
+
+| DR-0025 rule | Tests | Tags | Status |
+|---|---|---|---|
+| 1 query gains `subject:"<term>"` after the sender | `gmailWindowQuery` puts the term between sender and bounds (single day, multi-day, year boundary); `fetch --source wttj` sends exactly that listing query | `@pure`, `@driving_adapter` | 4 RED (3 pure, 1 `fetch`) |
+| 1 no subject means byte-identical query | `gmailWindowQuery` with no subject or `subject: undefined` (two cases); LinkedIn `fetch` sends `from:<sender> after:<n> before:<n>` and a bare-sender probe | `@pure`, `@driving_adapter` | 3 green |
+| 1 escaping (flagged below) | 7 special-character terms carried unchanged; 5 refused terms (quote, quote that injects a term, backslash, line break, tab); blank term refused (2 cases, one test); two properties (any acceptable term gives one quoted phrase; any term with a quote is refused) | `@pure`, `@error`, `@property` | 15 RED (1 blank-term test, 7 unchanged, 5 refused, 2 properties) |
+| 2 Welcome to the Jungle's term is `New match` | `wttj.subject` is `New match`; `linkedin.subject` is undefined | `@pure` | 1 RED, 1 green |
+| 3 probe stays `from:<sender>` | the wttj probe is the bare sender (inside the rule 1 `fetch` test); LinkedIn probe the same; a mailbox with no mail from the sender still refuses `gmail.sender-matches-nothing` even when other mail says "New match"; a sender whose only mail is an onboarding email is not refused and its day is covered with 0 messages | `@driving_adapter`, `@error` | 1 RED, 1 green (the probe assertions inside the rule 1 `fetch` tests are counted there) |
+| 4 matching but unreadable still sets the day aside | a "New match" message with no card stops the run (`fetch.message-quarantined`, id named, day uncovered); a broken digest beside a confirmation names the digest only | `@driving_adapter`, `@error` | 1 RED, 1 green |
+| 5 covered by the digest alone, `messageCount` 1, exit 0 | digest plus onboarding plus application confirmation on one day (`@walking_skeleton`); three days interleaving digests and non-alert mail, counting only digests | `@driving_adapter` | 2 RED |
+| 6 non-alert bodies never requested | no `messages/<id>` get, in either format, for the non-alert ids (also asserted in the interleaved and broken-digest tests) | `@driving_adapter` | 1 RED |
+| fake fidelity (support check, not a product rule) | `subjectMatches` over nine subject and term pairs | `@pure` | 9 green |
+
+Counts by status: RED 25 (18 `gmailWindowQuery` tests: 3 rule 1 shape, 1 blank term, 7 unchanged characters, 5 refused terms, 2 properties; 1 descriptor; 6 `fetch` tests: the wttj listing query, the non-alert-only day, the three rule 5 and 6 tests, the broken digest beside a confirmation), green 15 (2 no-subject query, 1 LinkedIn descriptor, 9 fake checks, 3 `fetch` guards: LinkedIn query, sender refusal, hollow "New match" message). Tests that are error, edge or property cases: 21 of 40 (over 40%).
+
+### [REF] Driving ports, fixtures and fake changes
+
+Ports: `gmailWindowQuery(window, { sender, subject })` (pure, in-process, layers 1 to 2, properties allowed); the `wttj` and `linkedin` descriptors (data); `harvest fetch --source <id> --from <d> --to <d>` as a subprocess over the loopback fake (layer 3, example-only). The adapter option that carries the subject from the descriptor to `createGmailApiSource` is not pinned: the end-to-end `fetch` tests observe only the queries the fake received. No new driven adapter.
+
+Fixtures (all support, no `src/`): `support/wttj-fetch.mjs` gains `NonAlert` (the two subjects), `aNonAlertMessage` (an invented HTML-only message from the Welcome sender with no card), `listQueriesOf` (every list `q` the fake saw, probe first) and `messageIdsAskedFor` (every `messages/<id>` get, any format). `tests/acceptance/gmail-api-source/support/gmail-fake.mjs` gains `subjectMatches` (exported) and a `subject:` term in its list filter. No fixture was added under `fixtures/wttj/`; digests reuse the 13 R1 records through `aDigest`.
+
+Fake fidelity. The fake takes `subject:"<phrase>"` or `subject:<word>` out of `q` before reading the other terms, and keeps a message when the term's words, lowercased and split on non-letter, non-digit characters, appear in order and next to each other among the subject's words. So it is case-insensitive, matches whole words (not prefixes, so `Renewmatch` does not match `New match`), ignores punctuation, and matches anywhere in the subject, which is what DR-0025's Exceptions say Gmail does. Not modelled: stemming, accent folding, Gmail's handling of hyphens, apostrophes and mixed scripts, and any rejection of a malformed query (an unbalanced quote). It is unverified against live Gmail, because no real fetch may run here. A query with no subject term filters exactly as before, so no existing test changed: the full suite shows 1736 passing and only this file failing.
+
+A listed message is always fetched once in `minimal` format by the adapter's list step, so "no get for an id" proves the message was neither listed nor read. The listing response itself is not recorded by the fake.
+
+### [REF] Test status
+
+`npx vitest run tests/acceptance/job-alert-harvester/welcome-subject-filter.test.mjs`: 40 tests, 25 failed, 15 passed. Full suite: 1761 tests, 1736 pass, 25 fail, all 25 in this file; every existing test still passes. The 25 are RED, not BROKEN: each fails on an assertion about missing behaviour (the query has no subject term, `wttj.subject` is undefined, a blank or quoted term is accepted, the non-alert mail is listed, read and quarantined so `fetch` exits 1 instead of 0, or its id appears in stderr). None fails on an import or setup error. Per file: `welcome-subject-filter.test.mjs` 25 red, 15 green; `gmail-fake.mjs` and `wttj-fetch.mjs` are support (no tests of their own). No test is marked skip: the lead applies the convention. Satisfiability rests on DR-0025's text, not a trial implementation.
+
+### [REF] Pinned wording and decisions (flagged for human review)
+
+DR-0025 left these open. Each is pinned by a test and is a candidate for change at review.
+
+1. Escaping rule. A subject term that is blank, or holds a double quote, a backslash or a control character (line break, tab), is refused by `gmailWindowQuery` with an error naming `subject`. Every other character goes inside the quotes unchanged, including colons, parentheses, `&`, apostrophes, accented letters and text that looks like another term (`after:5`). Reason: Gmail has no documented way to escape a quote inside a phrase, so the safe choice is to refuse, and a descriptor is static data authored by the developer, so a loud refusal costs nothing at runtime. Unverified: whether a backslash is harmful in a Gmail phrase; it is refused to be safe, and the test would relax if a live check showed otherwise. The refusal is a plain `Error`, not a coded refusal.
+2. Option name. The pure function takes `subject` beside `sender`, and the descriptor field is `subject`. A descriptor without it, or with `undefined`, gets today's query exactly.
+3. Blank term. A blank term is refused rather than treated as "no subject", because a blank term would look narrowed and select every message.
+4. Probe. The sender probe is exactly `from:<sender>` (with `maxResults` 1, not pinned) and no subject term. A sender whose only mail is non-alert mail is not refused; its day is covered with 0 messages.
+5. Rule 4 wording. A matching but unreadable message keeps the existing `fetch.message-quarantined` refusal naming its id; the other mail on that day is not named.
+6. The two non-alert subjects are the ones the human gave. The application confirmation names a real company (Goodnotes) as the invented message's subject. Say if that should be made up.
+
+### [REF] Self-completeness audit (nw-at-completeness-check)
+
+11 of 15 pass: ACCEPTABLE_WITH_DOCUMENTED_GAPS (self-assessed, not run through a reviewer). Failing:
+- C1b: no test at a boundary of the listing: a day with enough alerts to need a second list page, or a subject that ends or starts on the term (the fake check covers whole-word matching, the product tests do not).
+- C3: the number of alerts on a day is covered at 0 (quiet day) and 1, not at many (several digests beside non-alert mail).
+- C4a: no "fetch the same mixed day twice" test in this file. The earlier re-run test (US-03b) covers a second run for digests alone and does not include non-alert mail.
+- C6c: a rejected term is a plain error pinned by a message pattern, not a member of a closed set of coded refusals.
+Passing by applicability: C2a and C2b (no new state machine), C4b (no inverse operation), C7a, C7b and C7c (no network beyond the loopback fake, no concurrency claim, a manual run and the courier job are treated as non-overlapping in DEVOPS). Passing: C1a, C5a (subject present and absent), C5b (LinkedIn unaffected), C6a (blank, quote, backslash, control), C6b (quarantine and sender-matches-nothing each triggered).
+Non-blocking specification gap, not returned as `CLARIFICATION_NEEDED`: DR-0025's own disadvantage, that a sender who changes the subject silently makes days read as quiet, has no test and cannot have one offline. The Exceptions section names the manual check.
+
+### [REF] Left for DELIVER and the human
+
+- Make the 25 RED tests pass: `gmailWindowQuery` takes `subject`, the `wttj` descriptor carries `New match`, the CLI passes the descriptor's subject to the Gmail adapter, and the adapter's list query (not the probe) uses it. The loop and the screen need no change.
+- The human decides whether the escaping rule above stands and whether DR-0025 moves from proposed to accepted.
+- Unverified: real Gmail's `subject:` behaviour (fake fidelity above); that the real digest subjects all contain `New match` beyond the two DR-0025 cites; that the update subcommand (release R3) needs no test of its own, since it runs the same fetch.
+- How the red tests are held: the R1 and R2 convention applies. The lead commits the 25 RED tests as `it.skip` (`it.skip.each` for table-driven ones) and DELIVER enables them one at a time; `grep -rn "it\.skip" tests/acceptance/job-alert-harvester` must be empty at release.
