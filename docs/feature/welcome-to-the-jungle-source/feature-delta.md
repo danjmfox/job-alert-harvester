@@ -1468,3 +1468,17 @@ Non-blocking specification gap, not returned as `CLARIFICATION_NEEDED`: DR-0025'
 - The human decides whether the escaping rule above stands and whether DR-0025 moves from proposed to accepted.
 - Unverified: real Gmail's `subject:` behaviour (fake fidelity above); that the real digest subjects all contain `New match` beyond the two DR-0025 cites; that the update subcommand (release R3) needs no test of its own, since it runs the same fetch.
 - How the red tests are held: the R1 and R2 convention applies. The lead commits the 25 RED tests as `it.skip` (`it.skip.each` for table-driven ones) and DELIVER enables them one at a time; `grep -rn "it\.skip" tests/acceptance/job-alert-harvester` must be empty at release.
+
+## Wave: DELIVER / [REF] Slice 03c
+
+Subject filter (DR-0025, accepted). The 25 held tests were enabled one at a time and now pass; `welcome-subject-filter.test.mjs` has 40 tests, 40 green, 0 skipped.
+
+What changed:
+- `gmailWindowQuery(window, { sender, subject })` writes `subject:"<term>"` after the sender. A term that is blank, or holds a double quote, a backslash or a control character, throws a plain `Error` naming `subject` (DR-0025 rule 7). No subject gives the byte-identical query.
+- Descriptors gain an optional `subject`: `wttj` is `New match`, `linkedin` has none.
+- `createGmailApiSource` takes `subject` and uses it for the day listing only. The sender probe stays `from:<sender>`.
+- `harvest fetch` passes `descriptor.subject` to the adapter.
+
+Files: `src/core/gmail-query.mjs`, `src/core/sources/wttj.mjs`, `src/adapters/gmail-api-source.mjs`, `src/cli/harvest.mjs`, `docs/reference/cli.md`. Tests un-skipped, not otherwise edited: `tests/acceptance/job-alert-harvester/welcome-subject-filter.test.mjs`.
+
+Unverified: real Gmail's `subject:` behaviour (the loopback fake only); no live fetch was run.
