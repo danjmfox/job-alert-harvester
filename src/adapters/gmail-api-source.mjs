@@ -48,10 +48,10 @@ const uniqueInOrder = (values) => [...new Set(values)];
 
 /**
  * @param {{ store: object, tokenSource: { accessToken: Function }, get: (url: string, init?: object) => Promise<Response>,
- *           endpoints: { gmailBase: string }, sender: string, sleep: Function, jitter: () => number }} options
+ *           endpoints: { gmailBase: string }, sender: string, subject?: string, sleep: Function, jitter: () => number }} options
  * @returns {{ list: Function, read: Function, probe: Function }}
  */
-export function createGmailApiSource({ store, tokenSource, get, endpoints, sender, sleep, jitter }) {
+export function createGmailApiSource({ store, tokenSource, get, endpoints, sender, subject, sleep, jitter }) {
   const messagesUrl = (query) => `${endpoints.gmailBase}/users/me/messages?${new URLSearchParams(query)}`;
   const messageUrl = (id, format) => `${endpoints.gmailBase}/users/me/messages/${encodeURIComponent(id)}?${new URLSearchParams({ format })}`;
   const profileUrl = `${endpoints.gmailBase}/users/me/profile`;
@@ -92,7 +92,7 @@ export function createGmailApiSource({ store, tokenSource, get, endpoints, sende
   };
 
   const listIds = async (window) => {
-    const baseQuery = { q: gmailWindowQuery(window, { sender }), maxResults: LIST_PAGE_SIZE };
+    const baseQuery = { q: gmailWindowQuery(window, { sender, subject }), maxResults: LIST_PAGE_SIZE };
     const ids = [];
     const seenTokens = new Set();
     let page = await getListPage(baseQuery);
