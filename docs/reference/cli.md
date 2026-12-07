@@ -61,7 +61,7 @@ A named refusal prints on stderr as `<code>: <detail>`, or as `<code>` alone.
 |---|---|
 | Synopsis | `plan-fetch [--source <id>] --from <d> --to <d> [--batch <n>]` |
 | Purpose | Print the earliest uncovered UTC day in a range. |
-| Options | `--source`: default `linkedin`, not validated. `--from`, `--to` (required). `--batch`: optional integer, echoed in the output only. |
+| Options | `--source`: default `linkedin`, not validated. A registered source id such as `wttj` also works. `--from`, `--to` (required). `--batch`: optional integer, echoed in the output only. |
 | Required combinations | `--from` and `--to` together. Otherwise `harvest plan-fetch: --from <d> and --to <d> are required`. |
 | Reads | `.cache/coverage.json` (absent reads as empty). |
 | Writes | None. |
@@ -94,12 +94,12 @@ A named refusal prints on stderr as `<code>: <detail>`, or as `<code>` alone.
 |---|---|
 | Synopsis | `fetch [--source <id>] --from <d> --to <d>` |
 | Purpose | Fetch mail through the Gmail API into the cache, one UTC day at a time. |
-| Options | `--source`: default `linkedin`, the only source. `--from`, `--to` (required). |
+| Options | `--source`: default `linkedin`. Any registered source id is accepted (`linkedin`, `wttj`); anything else refuses with `fetch.unknown-source`. `--from`, `--to` (required). |
 | Required combinations | `--from` and `--to` together, `--to` not before `--from`. |
 | Range handling | `--to` is clamped to the last UTC day that has ended. If `--from` is later, nothing is fetched. |
 | Reads | `.cache/coverage.json`; ids under `.cache/messages/`; `~/.config/job-alert-harvester/client.json` and `token.json`. |
 | Writes | `.cache/messages/<YYYY-MM>/<id>.json`; `.cache/coverage.json` (one commit per completed day, after every listed message is cached or quarantined); `token.json` only if Google rotates the refresh token. |
-| Network | `oauth2.googleapis.com/token`; `gmail.googleapis.com/gmail/v1` (`users/me/profile`, `users/me/messages` list and get, GET only). Query `from:jobalerts-noreply@linkedin.com after:<epoch> before:<epoch>`, 500 per page. Up to 3 attempts per request, 500 ms base backoff doubling with jitter, `Retry-After` honoured. |
+| Network | `oauth2.googleapis.com/token`; `gmail.googleapis.com/gmail/v1` (`users/me/profile`, `users/me/messages` list and get, GET only). Query `from:<sender> after:<epoch> before:<epoch>`, 500 per page, where `<sender>` is the source's sender (`jobalerts-noreply@linkedin.com` for `linkedin`, `help@welcometothejungle.com` for `wttj`). Up to 3 attempts per request, 500 ms base backoff doubling with jitter, `Retry-After` honoured. |
 | Stdout | `harvest fetch: <day>..<day> — <n> message(s)` per day; `harvest fetch: quarantined <id> (<reason>)`; `harvest fetch: nothing settled to fetch`; `harvest fetch: <source> <from>..<to> is already covered`. |
 | Stderr | Refusals. |
 | Exit codes | 0, 1. |

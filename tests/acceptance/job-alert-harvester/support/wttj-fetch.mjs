@@ -159,3 +159,23 @@ export const fetchedDayLine = (day, count) => `harvest fetch: ${day}..${day} —
 
 /** A LinkedIn ledger entry as an earlier run left it, for "LinkedIn is covered through ...". */
 export const aLinkedInInterval = ({ from, to, messageCount }) => ({ source: Source.LINKEDIN, from, to, completedAt: '2026-10-25T05:31:00Z', messageCount });
+
+// ------------------------------------------------------------------ mail from the sender that is not an alert (DR-0025)
+
+/** Subjects of mail Welcome to the Jungle sends that holds no job card, as the first real fetch met them. */
+export const NonAlert = Object.freeze({
+  ONBOARDING: 'Welcome to the Jungle!',
+  APPLICATION_RECEIVED: 'Application Received: Product Operations Manager at Goodnotes',
+});
+
+/** An invented message from the Welcome to the Jungle sender, with the HTML-only shape of its mail and no job card in it. */
+export const aNonAlertMessage = ({ id, subject, on, time = '12:30:00' }) =>
+  anHtmlOnlyGmailResource({
+    record: { id, sender: WELCOME_SENDER, subject, date: `${on}T${time}Z`, snippet: 'An invented message with no job card.', htmlBody: '<html><body><p>Thanks for being here. There is nothing to apply for in this message.</p></body></html>' },
+  });
+
+/** The `q` of every list call the fake saw, in order (the sender probe first, then one per window page). */
+export const listQueriesOf = (operator) => operator.fake.requestsTo('list').map((request) => request.query.q);
+
+/** The ids of every message the fake was asked for, whichever format. */
+export const messageIdsAskedFor = (operator) => operator.fake.requestsTo('get').map((request) => request.id);

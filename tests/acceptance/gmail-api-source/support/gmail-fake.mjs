@@ -66,11 +66,33 @@ const classify = (url, init) => {
   };
 };
 
-const parseQuery = (q = '') => ({
-  sender: q.match(/from:(\S+)/)?.[1] ?? null,
-  after: Number(q.match(/after:(\d+)/)?.[1] ?? Number.NEGATIVE_INFINITY),
-  before: Number(q.match(/before:(\d+)/)?.[1] ?? Number.POSITIVE_INFINITY),
-});
+const WORDS = /[\p{L}\p{N}]+/gu;
+const wordsOf = (text) => (String(text).toLowerCase().match(WORDS) ?? []);
+
+/**
+ * Gmail's `subject:` term as the fake models it: the term's words, in order and next to each other, appear among the
+ * subject's words. Case and punctuation do not matter; a word matches whole, not as a prefix. Not modelled: stemming,
+ * accent folding, and Gmail's treatment of hyphens, apostrophes and mixed-script words.
+ */
+export function subjectMatches(subject, term) {
+  const wanted = wordsOf(term);
+  const present = wordsOf(subject);
+  if (wanted.length === 0) return true;
+  return present.some((_, start) => wanted.every((word, offset) => present[start + offset] === word));
+}
+
+const subjectOf = (resource) => resource.payload.headers.find((header) => header.name === 'Subject')?.value ?? '';
+
+const parseQuery = (q = '') => {
+  const subject = q.match(/subject:(?:"([^"]*)"|(\S+))/);
+  const rest = subject ? q.replace(subject[0], ' ') : q;
+  return {
+    sender: rest.match(/from:(\S+)/)?.[1] ?? null,
+    subject: subject ? (subject[1] ?? subject[2]) : null,
+    after: Number(rest.match(/after:(\d+)/)?.[1] ?? Number.NEGATIVE_INFINITY),
+    before: Number(rest.match(/before:(\d+)/)?.[1] ?? Number.POSITIVE_INFINITY),
+  };
+};
 
 /**
  * @param {object} options
@@ -131,9 +153,10 @@ export function createGmailFake({
   };
 
   const listing = (request) => {
-    const { sender, after, before } = parseQuery(request.query.q);
+    const { sender, subject, after, before } = parseQuery(request.query.q);
     const matching = messages
       .filter((message) => sender === null || bareSender(message) === sender)
+      .filter((message) => subject === null || subjectMatches(subjectOf(message), subject))
       .filter((message) => !honourQuery || (Number(message.internalDate) / 1000 >= after && Number(message.internalDate) / 1000 < before))
       .sort((a, b) => Number(b.internalDate) - Number(a.internalDate));
     const size = Math.min(Number(request.query.maxResults ?? pageSize), pageSize);

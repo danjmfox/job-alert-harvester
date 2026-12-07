@@ -28,7 +28,7 @@ One further question arises with a less proven parser: LinkedIn's extractor thro
 
 ## Options Considered
 
-### Option A: `harvest()` calls `extractAll`, which tags every row and returns three lists (proposed)
+### Option A: `harvest()` calls `extractAll`, which tags every row and returns three lists (chosen)
 
 Each row gets `sourceId` and `sourceLabel`. `extractAll` returns the rows, the unmatched messages (id and sender) and the unparsed messages (id, sender, source, reason). The build prints the last two on stderr.
 
@@ -47,12 +47,12 @@ Each row gets `sourceId` and `sourceLabel`. `extractAll` returns the rows, the u
 For containment of an unreadable message:
 
 - Option X: contain for every source. Changes LinkedIn from a crash to a stderr line, which in an unattended 05:30 run is easy to miss.
-- Option Y: contain only a coded refusal the new extractor throws; LinkedIn's plain error is not caught and behaves as now (proposed).
+- Option Y: contain only a coded refusal the new extractor throws; LinkedIn's plain error is not caught and behaves as now (chosen).
 - Option Z: throw for all. A Welcome to the Jungle template change then blocks the build for both sources.
 
 ## Decision
 
-Proposed: Option A, with containment Option Y. Containment is the human's call.
+Accepted: Option A, with containment Option Y. Containment is the human's call.
 
 1. `harvest()` obtains rows through the registry. Its result gains `unmatched` and `unparsed` beside `searchYield`; the tab writers ignore both.
 2. `Source` in the Jobs and Sources rows comes from the row's label. LinkedIn output is cell-for-cell unchanged.
