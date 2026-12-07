@@ -53,7 +53,7 @@ const endTagCount = (html) => html.split('</tbody>').length - 1;
 const unreadable = (reason) => `wttj.unreadable: ${reason}`;
 
 describe('@pure a digest whose </tbody> is omitted reads to the same cards as the same digest that closes it (DR-0026 rule 1)', () => {
-  it.skip.each([
+  it.each([
     { name: 'one card whose table never closes its tbody', shape: cardTbodyEndOmitted, alert: WelcomeAlert.ONE_CARD, cards: 1, dropped: 1 },
     { name: 'three cards, none of whose tables closes its tbody', shape: everyCardTbodyEndOmitted, alert: WelcomeAlert.THREE_CARDS, cards: 3, dropped: 3 },
     { name: 'three cards inside an outer layout table that never closes its tbody', shape: outerTbodyEndOmitted, alert: WelcomeAlert.THREE_CARDS, cards: 3, dropped: 1 },
@@ -74,7 +74,7 @@ describe('@pure a digest whose </tbody> is omitted reads to the same cards as th
     expect(model).toEqual(expected);
   });
 
-  it.skip('@property whatever a digest advertises, dropping its cards\' </tbody> leaves the model it builds unchanged', () => {
+  it('@property whatever a digest advertises, dropping its cards\' </tbody> leaves the model it builds unchanged', () => {
     holds(
       fc.property(fc.constantFrom(...READABLE_ALERTS), (alert) => {
         // Given any invented digest that reads to cards today
@@ -90,7 +90,7 @@ describe('@pure a digest whose </tbody> is omitted reads to the same cards as th
     );
   });
 
-  it.skip('keeps a digest whose </tbody> is omitted instead of setting it aside, and reads every card it advertises', () => {
+  it('keeps a digest whose </tbody> is omitted instead of setting it aside, and reads every card it advertises', () => {
     // Given the three-card digest with no `</tbody>` on any card table
     const omitting = digestWith(everyCardTbodyEndOmitted, WelcomeAlert.THREE_CARDS);
 
@@ -144,7 +144,7 @@ describe('@pure a refusal the scanner gives today is unchanged (DR-0026 rule 3)'
 });
 
 describe('@driving_adapter harvest fetch no longer sets aside a digest whose </tbody> is omitted (DR-0026 rule 1, DR-0022 rule 2)', () => {
-  it.skip('@real-io caches it with its raw HTML, reports one message, records its day and exits 0', async () => {
+  it('@real-io caches it with its raw HTML, reports one message, records its day and exits 0', async () => {
     // Given Gmail holds, on 2026-10-09, one Welcome to the Jungle digest whose card tables leave `</tbody>` out
     const digest = { ...aDigest(WelcomeAlert.THREE_CARDS, { on: '2026-10-09' }), htmlBody: digestWith(everyCardTbodyEndOmitted, WelcomeAlert.THREE_CARDS).htmlBody };
     const operator = anOperatorWith({ mailbox: [anHtmlOnlyGmailResource({ record: digest })] });
