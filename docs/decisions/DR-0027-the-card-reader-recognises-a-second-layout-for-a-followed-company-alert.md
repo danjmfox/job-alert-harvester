@@ -12,6 +12,9 @@ changelog:
   - date: 2026-12-07
     version: 1.0.0
     note: Accepted by the human on 2026-12-07 as drafted.
+  - date: 2026-12-07
+    version: 1.0.1
+    note: Rule 5 states the changed refusal wording and the replacement of tests that pin the old wording, at the human's request.
 ---
 
 # The card reader recognises a second layout, for a followed company's new-job alert
@@ -55,7 +58,7 @@ Accepting four paragraphs under the existing positions would put the title in th
    - paragraph 4: an `em` element holding exactly one line of text, the location.
 3. A layout 2 card has no salary. Its salary fields stay empty.
 4. A layout 2 card whose paragraph 3 `em` holds any text is refused, with a reason that names the card. That is a shape the project has not seen, and the empty element may be where a salary appears.
-5. A card that matches neither layout is refused with the existing wording, for example "card 1 has 5 paragraphs, expected 3 or 4".
+5. A card that matches neither layout is refused. The paragraph-count refusal changes from "card 1 has 5 paragraphs, expected 3" to "card 1 has 5 paragraphs, expected 3 or 4". Existing tests that pin the old wording are replaced with the new wording in the same change, and no other assertion in them is altered.
 6. The row for a layout 2 card has the same fields as a layout 1 row. The title is the whole text of the `strong` element in paragraph 1, bracketed part included. The deduplication key is built from the company, title and location as for layout 1.
 
 ## Exceptions
