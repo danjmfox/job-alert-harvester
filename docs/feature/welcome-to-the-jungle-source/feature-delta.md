@@ -1547,3 +1547,21 @@ Self-assessed, not run through a reviewer: ACCEPTABLE_WITH_DOCUMENTED_GAPS. Both
 - How the red tests are held: the convention of releases R1, R2 and slice 03c applies. The lead commits the 7 RED tests as `it.skip` (`it.skip.each` for the table-driven one) and DELIVER enables them one at a time; `grep -rn "it\.skip" tests/acceptance/job-alert-harvester` must be empty at release.
 - The human decides whether the pinned refusal texts above stand, and whether the outer-layout-table case belongs in the rule.
 - Unverified: that the rule clears the whole stopped fetch (only a real run over the real mailbox shows that, and none may run here); DR-0026's own exception, that a digest reading cleanly under the rule could still show a wrong card in the Sheet, has no offline test.
+
+## Wave: DELIVER / [REF] Slice: tbody end tag (DR-0026)
+
+Doc type: Reference. Date: 2026-12-07. Branch `fix/scanner-omitted-tbody-end`. DR-0026 (the scanner closes an open tbody when its table closes, accepted) is implemented. The 7 tests held as skips were enabled one at a time and now pass: `welcome-omitted-tbody-end-tag.test.mjs` has 22 tests, 22 green, 0 skipped. `grep -rn "it\.skip" tests/acceptance/job-alert-harvester` is empty.
+
+What changed, in `step` of the scanner and nowhere else:
+- A closing tag is now matched against the stack after `withImpliedTbodyClose`, which closes an open `tbody` when the arriving end tag is its own table's. The tree is the one the same document with `</tbody>` present gives, so the card reader, the `wttj` screen and the fetch loop are untouched (DR-0026 rule 1).
+- No other element is closed implicitly. An omitted `</tr>` or `</td>`, a head section with no `</thead>` and a foot section with no `</tfoot>` keep refusing with the reasons they give today (rule 2).
+- A stray `</tbody>`, a tbody still open at the end of the document, an open tbody met by a closing tag that is not its table's, and every unrelated mismatch keep their present reason texts, `closing tag </x> does not match an open element` and `element <x> is never closed`, behind the screen prefix `wttj.unreadable: ` (rule 3).
+- No dependency was added and the scanner stays pure and total in `src/core` (rule 4).
+
+Files: `src/core/html-scan.mjs` (modified, 7 lines added, 2 replaced). Tests un-skipped, not otherwise edited: `tests/acceptance/job-alert-harvester/welcome-omitted-tbody-end-tag.test.mjs`. No fixture, support module or other source file was touched. No doc was corrected: the scanner's header comment, DR-0021 and the architecture brief all stay true under the new rule.
+
+Test counts: the slice file 22 of 22 green. Full `npm test` 104 files, 1783 tests, all passed, 0 skipped, 115 s. `npm run check:arch` reports no dependency violation (67 modules, 136 dependencies cruised).
+
+Order of work: the four same-rows examples were enabled first and failed on their own assertion (`model.unparsed` held one unreadable message instead of none), which the scanner change turned green. The remaining three (the same-rows property, the screen case and the `fetch` case) passed on being enabled, with no further code change. Each was checked against the pre-change scanner to confirm it is a real red test and not a test that would pass either way.
+
+Unverified: that the rule clears the whole stopped fetch of 2026-12-07, since only a real run over the real mailbox shows that and none was run here; that the second stopped digest of about 2025-11-07 has this cause, which DR-0026 already records as assumed; DR-0026's own exception, that a digest reading cleanly under this rule could still show a wrong card in the Sheet.
