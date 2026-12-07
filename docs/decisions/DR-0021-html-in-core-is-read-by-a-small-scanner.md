@@ -25,7 +25,7 @@ Standing practice is to treat a new library as a cognitive load tax. The process
 
 ## Options Considered
 
-### Option A: a small scanner in `src/core` for known templates (proposed)
+### Option A: a small scanner in `src/core` for known templates (chosen)
 
 A total function from an HTML string to an element tree, or to a refusal. It ignores comments (including Outlook conditional comments) and style bodies, decodes entities from a closed table, and refuses on an unknown entity or unbalanced tags. No selector engine: the card reader walks the tree.
 
@@ -47,7 +47,7 @@ I believe both are MIT-licensed and actively maintained; I could not verify this
 
 ## Decision
 
-Proposed: Option A, with a stated trigger to move to Option B.
+Accepted: Option A, with a stated trigger to move to Option B.
 
 1. The scanner lives in `src/core/html-scan.mjs`; the card reader in `src/core/parse-wttj.mjs` uses it.
 2. A new dependency-cruiser rule forbids `src/core` from importing any npm package, with a fixture in the layering test that proves the rule reports (as DR-0013 does for the others).

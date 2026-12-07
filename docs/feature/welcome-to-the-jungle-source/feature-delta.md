@@ -907,7 +907,7 @@ Change types: NEW, EXTEND, UNCHANGED. Contract shapes: pure (return only), bound
 | `src/core/sources/wttj.mjs` | NEW | Descriptor: id `wttj`, label `Welcome to the Jungle`, sender `help@welcometothejungle.com`, `matches`, `extract`, `screen` | pure data |
 | `src/core/sources/linkedin.mjs` | EXTEND | Gains `screen` (the existing drift rules, logic unchanged) | pure data |
 | `src/core/sources/registry.mjs` | EXTEND | REGISTRY gains the new descriptor; `extractAll` tags rows with source id and label, contains coded refusals, returns `{ rows, unmatched, unparsed }` | pure |
-| `src/core/slim.mjs` | EXTEND | Takes the screen as an argument (one-argument callers keep LinkedIn's); `htmlBody` joins the kept keys when present | pure |
+| `src/core/slim.mjs` | EXTEND | Takes the screen as an argument (one-argument callers keep LinkedIn's); `htmlBody` joins the kept keys only when the message has no plain-text part | pure |
 | `src/core/coverage.mjs` | EXTEND | `mergeIntervals` merges only within one source | pure |
 | `src/core/harvest.mjs` | EXTEND | Calls `extractAll`; `Source` from the row; returns `unmatched` and `unparsed` beside `searchYield` | pure |
 | `src/core/search-yield.mjs` | EXTEND | Term-less sightings partition by source | pure, total |

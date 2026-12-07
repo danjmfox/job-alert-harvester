@@ -1,6 +1,6 @@
 ---
 id: DR-0025
-status: proposed
+status: accepted
 dateCreated: 2026-11-18
 domain: job-alert-harvester
 refines: DR-0022
@@ -9,6 +9,9 @@ changelog:
   - date: 2026-11-18
     version: 0.1.0
     note: Drafted after the first real Welcome to the Jungle fetch (dogfood, scratch folder) wedged on its oldest day. Not accepted.
+  - date: 2026-12-07
+    version: 1.0.0
+    note: Accepted by the human, with rule 7 (how a subject term is written into the query) added from the acceptance tests.
 ---
 
 # A source may narrow its Gmail query by subject
@@ -23,7 +26,7 @@ Application confirmations will recur for as long as applications are made throug
 
 ## Options Considered
 
-### Option A: a descriptor may add a subject term to its Gmail list query (proposed)
+### Option A: a descriptor may add a subject term to its Gmail list query (chosen)
 - Welcome to the Jungle lists only messages whose subject contains `New match`. LinkedIn has no subject term and its query is unchanged.
 - Advantage: non-alert mail is never listed or read, so it is never cached and cannot wedge a day. Application confirmations, which show what was applied for and when, never leave Gmail.
 - Disadvantage: if the sender changes the subject, digests stop being listed and nothing says so. The mail stays in Gmail (DR-0022 rule 4), so nothing is lost, but the days read as quiet.
@@ -49,10 +52,12 @@ Application confirmations will recur for as long as applications are made throug
 4. The descriptor's screen is unchanged. A message that matches the subject term but holds no readable card still sets its day aside, so a malformed or restructured digest stays loud.
 5. A day is covered when every listed message is cached. Messages the subject term does not select are never listed, so they are neither claimed nor counted in `messageCount`.
 6. Non-alert mail from a source is never listed, read or cached.
+7. A subject term is written inside the double quotes unchanged. The query builder refuses a term that is blank or contains a double quote, a backslash or a control character, with an error naming `subject`. A blank term is refused rather than read as "no subject", because it would look narrowed and select every message.
 
 ## Exceptions
 
 Revisit if:
 - Welcome to the Jungle changes its subject so that digests no longer contain `New match`. A run of 0-message days while digests are still arriving is the signal. Check it by running the same fetch with the subject term removed for one recent week, in a scratch folder.
 - Gmail's `subject:` term, which matches words anywhere in the subject and not a prefix, selects a message that is not an alert. The screen then sets it aside and the day wedges. In that case the term should be made more specific.
+- Gmail gives a backslash in a quoted subject a meaning this record has not checked. Rule 7 refuses it as a precaution. Relax the rule only after testing against Gmail.
 - A second source needs the same narrowing. The field is on the descriptor, so it needs no new decision.

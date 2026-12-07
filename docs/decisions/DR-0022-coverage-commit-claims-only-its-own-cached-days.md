@@ -33,19 +33,19 @@ Two things in the code break that once a second sender exists. Neither has been 
 
 For rule 1:
 
-- Option 1A: `mergeIntervals` groups by `source` internally (proposed). Every caller is protected, and a ledger with one source behaves as now.
+- Option 1A: `mergeIntervals` groups by `source` internally (chosen). Every caller is protected, and a ledger with one source behaves as now.
 - Option 1B: only `ledger-store.commit` partitions by source. Leaves the other callers exposed.
 - Option 1C: one ledger file per source. Changes layout, probe and migration for no gain once 1A holds.
 
 For rule 2:
 
-- Option 2A: a quarantined message blocks its day for every source (proposed). The loop refuses with `fetch.message-quarantined`, naming ids and reasons; other messages in the day are still cached, so a retry is cheap.
+- Option 2A: a quarantined message blocks its day for every source (chosen). The loop refuses with `fetch.message-quarantined`, naming ids and reasons; other messages in the day are still cached, so a retry is cheap.
 - Option 2B: block only for the new source. Needs a per-source policy flag on the descriptor, which DR-0006 rule 1 argues against.
 - Option 2C: commit the day and keep the quarantined payload locally. Coverage then claims a day with a missing message.
 
 ## Decision
 
-Proposed: 1A and 2A.
+Accepted: 1A and 2A.
 
 1. `mergeIntervals` merges only intervals of the same `source`. Committing one source's interval leaves every other source's entries unchanged. This is a defect fix and not a preference.
 2. A coverage commit happens only if every message the listing returned is in the cache. A quarantined message is not in the cache.

@@ -24,7 +24,7 @@ A spike on 2026-10-26 (`docs/feature/welcome-to-the-jungle-source/spike/findings
 
 ## Options Considered
 
-### Option A: an optional `htmlBody` beside `plaintextBody`, plain text preferred (proposed)
+### Option A: an optional `htmlBody` beside `plaintextBody`, plain text preferred (chosen)
 
 `toMessage` keeps `plaintextBody` whenever a text part exists, exactly as now. When there is none it takes the HTML part into `htmlBody`. It refuses only when neither part exists.
 
@@ -45,7 +45,7 @@ A spike on 2026-10-26 (`docs/feature/welcome-to-the-jungle-source/spike/findings
 
 ## Decision
 
-Proposed: Option A.
+Accepted: Option A.
 
 1. `toMessage` returns `plaintextBody` when a text part exists, otherwise `htmlBody` from the HTML part. A message with neither is refused.
 2. A record keeps `htmlBody` only when it has no plaintext part, so existing LinkedIn records do not change.

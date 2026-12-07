@@ -59,9 +59,9 @@ The two namespaces behave identically. `gmail.*` applies to `client.json` and `t
 | `gmail.list-incomplete` | A later page failed, a page token repeated, or a listed message disappeared before it could be read. | A transient fault, or a message deleted during the fetch. | Run `fetch` again. The day was not committed. |
 | `gmail.id-mismatch` | A message answered with a different id from the one requested. | Fault in Google's answer or an intermediary. | Run `fetch` again; report if it repeats. |
 | `gmail.outside-window` | A listed message's UTC date is outside the day being fetched. | Query boundary disagreement. | Report it. The day was not committed. |
-| `gmail.sender-matches-nothing` | The start-up probe `from:jobalerts-noreply@linkedin.com` found no message. | Wrong mailbox, no alerts, or the sender address changed. | Check you consented as the mailbox that receives the alerts. |
+| `gmail.sender-matches-nothing` | The start-up probe `from:<sender>` (the source's sender address) found no message. | Wrong mailbox, no alerts, or the sender address changed. | Check you consented as the mailbox that receives the alerts. |
 | `gmail.wrong-mailbox` | The token's mailbox differs from the address recorded in `token.json`. | `token.json` replaced by one from another account. | Run `auth` as the intended account. |
-| `gmail.missing-plaintext-body` | A message has no non-empty `text/plain` part. The detail names the message id. | An HTML-only message. | No option skips it. Report it. |
+| `gmail.missing-plaintext-body` | A message has neither a non-empty `text/plain` part nor an HTML part. The detail names the message id. | An empty or attachment-only message. | No option skips it. Report it. |
 
 ## Sheets: `sheets.*`
 
@@ -205,7 +205,8 @@ These are raised before any command does any work, so a refused command has read
 
 | Code | Meaning | Usual cause | What to do |
 |---|---|---|---|
-| `fetch.unknown-source` | `--source` names no registered source. | Anything other than `linkedin`. | Use `--source linkedin`. |
+| `fetch.unknown-source` | `--source` names no registered source. | Anything other than `linkedin` or `wttj`. | Use `--source linkedin` or `--source wttj`. |
+| `fetch.message-quarantined` | A listed message was set aside by its source's screen, so its day was not committed. The detail lists each id with its reason. Healthy messages from that day are cached. | A message the source cannot read, such as a changed digest layout or non-alert mail from the same sender. | Check the reason. A changed layout needs a parser fix. The day stays uncovered, so the next run retries it. |
 | `fetch.unreadable-message` | A listed message returned nothing when read. | A message deleted during the fetch. | Run `fetch` again. The day was not committed. |
 | `fetch.message-not-cached` | After reading, a listed message was neither cached nor quarantined. The detail lists the ids. | A cache fault. | Run `fetch` again; report it if it repeats. |
 | `fetch.window-did-not-advance` | A committed day did not advance coverage, which would loop forever. | A ledger fault. | Report it. |

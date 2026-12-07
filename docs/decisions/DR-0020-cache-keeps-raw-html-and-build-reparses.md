@@ -28,7 +28,7 @@ Volume is unreconciled. The discovery brief counted about 10 messages in 45 days
 
 ## Options Considered
 
-### Option A: keep the raw HTML as `htmlBody` and parse at build (proposed)
+### Option A: keep the raw HTML as `htmlBody` and parse at build (chosen)
 
 - Advantage: follows DR-0001 and DR-0009 directly. A scanner fix or a new field reaches the whole history. The unknowns above stay answerable.
 - Disadvantage: more bytes at rest, and the tokens above stay in the cache. Scan cost per message is unmeasured (DR-0001 budgets about 10 ms a message for LinkedIn).
@@ -45,7 +45,7 @@ Volume is unreconciled. The discovery brief counted about 10 messages in 45 days
 
 ## Decision
 
-Proposed: Option A. The human decides.
+Accepted: Option A. The human decides.
 
 1. An HTML-only record carries `htmlBody`; nothing derived from it is stored.
 2. `build` scans the HTML on every run, as it parses LinkedIn text.
