@@ -43,6 +43,10 @@ const attributesOf = (source) =>
 
 const withChild = (stack, child) => [...stack.slice(0, -1), { ...stack.at(-1), children: [...stack.at(-1).children, child] }];
 
+/** The stack with an open `tbody` closed by its own table's end tag, which HTML lets a document leave out (DR-0026). */
+const withImpliedTbodyClose = (stack, tag) =>
+  tag === 'table' && stack.at(-1).tag === 'tbody' ? withChild(stack.slice(0, -1), stack.at(-1)) : stack;
+
 /** Folds one token into the open-element stack, or refuses. */
 function step(stack, groups) {
   if (groups.comment || groups.declaration || groups.raw) return stack;
@@ -57,8 +61,9 @@ function step(stack, groups) {
     return VOID_TAGS.has(tag) || groups.selfClosing ? withChild(stack, element) : [...stack, element];
   }
   const tag = groups.closeTag.toLowerCase();
-  if (stack.length < 2 || stack.at(-1).tag !== tag) return refusal(`closing tag </${tag}> does not match an open element`);
-  return withChild(stack.slice(0, -1), stack.at(-1));
+  const open = withImpliedTbodyClose(stack, tag);
+  if (open.length < 2 || open.at(-1).tag !== tag) return refusal(`closing tag </${tag}> does not match an open element`);
+  return withChild(open.slice(0, -1), open.at(-1));
 }
 
 /** @returns {{ ok: true, root: { tag: string, attributes: object, children: (object|string)[] } } | { ok: false, reason: string }} */
