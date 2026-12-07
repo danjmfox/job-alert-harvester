@@ -193,7 +193,7 @@ describe('@pure a card whose paragraph count matches neither layout is refused w
 });
 
 describe('@pure a four-paragraph card in another shape is refused and says what does not match (DR-0027 rule 5)', () => {
-  it.skip.each([titleAndCompanySwapped, locationNotEmphasised].map((shape) => ({ name: shape.name, shape })))('@error sets aside an alert whose card has $name', ({ shape }) => {
+  it.each([titleAndCompanySwapped, locationNotEmphasised].map((shape) => ({ name: shape.name, shape })))('@error sets aside an alert whose card has $name', ({ shape }) => {
     // Given an alert whose card has four paragraphs that are not those of the new layout
     const record = aDigestWith(shape);
 
@@ -205,7 +205,7 @@ describe('@pure a four-paragraph card in another shape is refused and says what 
     expect(model.unparsed).toEqual([{ id: record.id, source: wttj.id, sender: record.sender, reason: shape.reason }]);
   });
 
-  it.skip('@error keeps setting aside a three-paragraph card with one more line added to it, which is no layout the reader knows', () => {
+  it('@error keeps setting aside a three-paragraph card with one more line added to it, which is no layout the reader knows', () => {
     // Given the three-card alert with an extra line added to its first card, the drift the existing tests already call harmful
     const record = welcomeAlertRecord(WelcomeAlert.THREE_CARDS);
     const drifted = { ...record, htmlBody: extraParagraph.apply(record.htmlBody) };

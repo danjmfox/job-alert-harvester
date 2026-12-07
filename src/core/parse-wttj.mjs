@@ -69,12 +69,17 @@ function readThreeParagraphCard(paragraphs, href, position) {
 /** Layout 2 (DR-0027 rule 2): the title and a line break, the company, the tagline with an empty em, the location emphasised. No salary (rule 3). */
 function readFourParagraphCard(paragraphs, href, position) {
   const [titleParagraph, companyParagraph, taglineParagraph, locationParagraph] = paragraphs;
+  if (!elementsIn(titleParagraph).some(named('br'))) unmatched(position, 'no line break after the first paragraph');
   const taglineEmphasis = emphasisIn(taglineParagraph);
   if (taglineEmphasis === undefined) unmatched(position, 'no emphasis in the third paragraph');
   if (tidy(textOf(taglineEmphasis)) !== '') unmatched(position, 'text in the third paragraph\'s emphasis');
   const title = needed(strongTextIn(titleParagraph), 'title', position);
   const company = needed(strongTextIn(companyParagraph), 'employer', position);
-  const location = needed(tidy(textOf(emphasisIn(locationParagraph) ?? '')), 'location', position);
+  const locationEmphasis = emphasisIn(locationParagraph);
+  if (locationEmphasis === undefined) unmatched(position, 'no emphasis in the fourth paragraph');
+  const locationLines = linesOf(locationEmphasis);
+  if (locationLines.length !== 1) unmatched(position, `${locationLines.length} lines in the fourth paragraph's emphasis, expected 1`);
+  const location = needed(locationLines[0], 'location', position);
   return rowOf({ company, title, location, href, salary: { min: null, max: null } });
 }
 
