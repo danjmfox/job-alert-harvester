@@ -1,6 +1,7 @@
 // PURE. Reads a Welcome to the Jungle job-alert digest into one raw row per card, or refuses (DR-0021).
-// The card is an anchor wrapping a table of class es-content-body. Its fields sit in fixed positions:
-// paragraph 1 is the employer, 2 the tagline, 3 the title, a line break, and an em of [salary,] location.
+// The card is an anchor wrapping a table of class es-content-body, read by the layout it matches exactly (DR-0027).
+// Layout 1, three paragraphs: 1 the employer, 2 the tagline, 3 the title, a line break, and an em of [salary,] location.
+// Layout 2, four paragraphs: 1 the title and a line break, 2 the company, 3 the tagline and an empty em, 4 the em of the location; no salary.
 // The card link is an opaque click-tracking URL: it is stored, never requested.
 
 import { scanHtml } from './html-scan.mjs';

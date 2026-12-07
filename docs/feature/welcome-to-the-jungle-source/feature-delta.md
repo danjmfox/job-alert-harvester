@@ -1637,3 +1637,36 @@ Self-assessed, not run through a reviewer: ACCEPTABLE_WITH_DOCUMENTED_GAPS. Both
 - No existing test or fixture needs editing. The standing authorisation of DR-0027 rule 5, for tests that pin the refusal wording the decision changes, has nothing to act on (see the section above).
 - The human decides whether the pinned four-paragraph wording and the line-break check stand as written.
 - Unverified: that this rule clears the whole stopped fetch, since only a real run over the real mailbox shows that and none may run here; whether more kinds of mail from this sender carry layouts the reader has still never seen.
+
+## Wave: DELIVER / [REF] Slice: second card layout (DR-0027)
+
+Doc type: Reference. Scope: DR-0027 (the card reader recognises a second layout, for a followed company's new-job alert, accepted 2026-12-07). Date: 2026-12-07. Branch `docs/dr-0027-second-card-layout`, not pushed. Paradigm functional: the change is confined to `src/core/parse-wttj.mjs`, pure, no class, no mutation, no `node:` builtin.
+
+### [REF] What changed
+
+`readCard` now reads a card by the layout it matches exactly, and splits into two readers:
+
+- `readThreeParagraphCard` is layout 1 unchanged (DR-0027 rule 1): the employer from paragraph 1, the title from paragraph 3, and one or two detail lines from its emphasis, with the sterling salary rule untouched.
+- `readFourParagraphCard` is layout 2 (rules 2, 3 and 6): the title from the `strong` of paragraph 1, the company from the `strong` of paragraph 2, the location from the whole text of the emphasis of paragraph 4 (so a `span` inside it is read), both salary fields null, and the deduplication key built by `fuzzyKey` from company, title and location as for layout 1.
+- Any other paragraph count is refused with `card N has M paragraphs, expected 3 or 4` (rule 5); the old wording was `expected 3`.
+- A four-paragraph card in another shape is refused with `card N does not match the four-paragraph layout: <detail>`. Three details are the ones DISTILL pinned: `no line break after the first paragraph` (checked on a direct `br` child, rule 2 and the drift the existing `extraParagraph` mutation makes), `text in the third paragraph's emphasis` (rule 4, so no salary position is guessed at) and `no emphasis in the fourth paragraph`.
+- Two further details cover shapes no test constructs, both required by rule 2's exact shape: `no emphasis in the third paragraph`, and `N lines in the fourth paragraph's emphasis, expected 1`. The second stops a second line in that emphasis being concatenated into the location, which is the silent wrong-field failure DR-0021 exists to prevent. Flagged for the human: neither wording is pinned by a test.
+
+### [REF] Files
+
+| File | Status | Note |
+|---|---|---|
+| `src/core/parse-wttj.mjs` | Modified | the two layout readers, the shared row builder, the refusal wording, and the header comment naming both layouts |
+| `tests/acceptance/job-alert-harvester/welcome-second-card-layout.test.mjs` | Modified | the 20 held tests enabled, one test or table at a time; no assertion, name or comment altered |
+
+No test, support module or fixture was weakened, deleted or rewritten, and no file outside these two was touched. The support module `support/wttj-second-layout.mjs` and every fixture are byte-identical to the DISTILL commit.
+
+### [REF] Counts and evidence
+
+`npx vitest run tests/acceptance/job-alert-harvester/welcome-second-card-layout.test.mjs`: 33 tests, 33 passed, 0 skipped. `npm test` (`vitest run`): 105 files, 1816 tests, 1816 passed, 0 failed, 0 skipped, 53 s, so the 1783 tests that existed before the slice all still pass. `npm run check:arch`: no dependency violations, 67 modules and 136 dependencies cruised. The architecture check is a separate script in this repository, not part of `npm test`.
+
+The 20 tests were enabled one at a time, each confirmed failing on its own assertion before the change that satisfies it. Three code steps did the work: the paragraph-count wording (2 table rows), the layout 2 read with rule 4's refusal (1 test plus 2 table rows), and the line-break and fourth-paragraph-emphasis checks (2 table rows). The other 13 passed the moment they were enabled, each on a check a previous step had already landed: the `extraParagraph` drift test, the key test, the one-job-seen-twice test, the mixed-layout test, the screen test, the six-row screen table, the rebuild row and the `fetch` test. All 20 were then confirmed to fail against the reader as it stood before the first commit of this slice (`git checkout 2e0c551^ -- src/core/parse-wttj.mjs`, 20 failed and 13 passed, reader restored), so none of the 13 passes by coincidence.
+
+One previously green guard went red mid-way and was restored by the next step: the `fetch` guard that expects an alert with a salary figure in the third paragraph's emphasis to stop the run. Reading layout 2 before rule 4's refusal existed made that card readable. It is green in every commit of this branch.
+
+No real Gmail, Sheets or credential access, no `.cache/` read: the `fetch` tests run the real subprocess over the Gmail loopback fake, and every digest is invented text inside the envelope of an invented fixture record.
