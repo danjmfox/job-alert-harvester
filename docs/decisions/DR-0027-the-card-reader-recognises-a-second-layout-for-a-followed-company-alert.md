@@ -1,6 +1,6 @@
 ---
 id: DR-0027
-status: proposed
+status: accepted
 dateCreated: 2026-12-07
 domain: job-alert-harvester
 refines: DR-0021
@@ -9,6 +9,9 @@ changelog:
   - date: 2026-12-07
     version: 0.1.0
     note: Drafted after a long Welcome to the Jungle fetch in a scratch folder stopped on a digest whose cards use a layout the reader does not know. Not accepted.
+  - date: 2026-12-07
+    version: 1.0.0
+    note: Accepted by the human on 2026-12-07 as drafted.
 ---
 
 # The card reader recognises a second layout, for a followed company's new-job alert
@@ -25,7 +28,7 @@ Accepting four paragraphs under the existing positions would put the title in th
 
 ## Options Considered
 
-### Option A: recognise the second layout as an exact, separate shape (proposed)
+### Option A: recognise the second layout as an exact, separate shape (chosen)
 - A card is read by the layout whose shape it matches exactly. Anything else is refused as today.
 - Advantage: fields come from known positions, so a wrong field assignment cannot happen quietly. A third layout still stops the fetch.
 - Disadvantage: each new layout needs a decision and a code change.
