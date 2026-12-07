@@ -1482,3 +1482,68 @@ What changed:
 Files: `src/core/gmail-query.mjs`, `src/core/sources/wttj.mjs`, `src/adapters/gmail-api-source.mjs`, `src/cli/harvest.mjs`, `docs/reference/cli.md`. Tests un-skipped, not otherwise edited: `tests/acceptance/job-alert-harvester/welcome-subject-filter.test.mjs`.
 
 Unverified: real Gmail's `subject:` behaviour (the loopback fake only); no live fetch was run.
+
+## Wave: DISTILL / [REF] Slice: tbody end tag (DR-0026)
+
+Doc type: Reference. Scope: DR-0026 (the scanner closes an open tbody when its table closes, status accepted 2026-12-07), which refines DR-0021 (HTML in core is read by a small scanner) rule 4. Date: 2026-12-07. Branch `fix/scanner-omitted-tbody-end`, cut from `main`. Nothing under `src/` was written, nothing was committed, and no existing test or fixture was edited. No test calls Gmail, Sheets or any real host, and no real credential or `.cache/` was read: `fetch` runs as a real subprocess over the Gmail loopback fake, every digest is an invented record from `fixtures/wttj/` with one tag dropped, duplicated or added, and no markup, wording or link from a real digest appears in the tests or their support. Reconciliation passed, 0 contradictions: DR-0026 leaves DR-0022 (coverage claims only cached days) rules 2 and 3 in force, keeps the scanner in `src/core` with no new dependency, and the earlier waves say nothing about optional end tags. Paradigm functional; Tier A only (no state machine over a domain-rich journey).
+
+### [REF] Scenario list with tags
+
+All in `tests/acceptance/job-alert-harvester/welcome-omitted-tbody-end-tag.test.mjs`: 22 tests, 7 RED, 15 green.
+
+| DR-0026 rule | Tests | Tags | Status |
+|---|---|---|---|
+| 1 the tree is identical to the one the closing digest gives | four digests read to the rows their closing twin gives (one card; three cards with every card's end tag dropped; three cards with the outer layout table's end tag dropped; two cards with only the first dropped), each asserting the whole build model is equal and nothing is reported unreadable | `@pure` | 4 RED |
+| 1 as a law over every readable digest | property: for any of the 11 readable invented digests, dropping every card table's `</tbody>` leaves the build model unchanged | `@pure`, `@property` | 1 RED |
+| 1 the digest is kept, not set aside | the `wttj` screen returns null for the three-card digest with no card end tag, and the extractor reads its three cards | `@pure` | 1 RED |
+| 1 the fetch no longer stops | `fetch --source wttj` caches that digest with its raw HTML, reports one message, records the day and exits 0 with no set-aside line | `@driving_adapter`, `@real-io` | 1 RED |
+| 2 no other element is closed implicitly | an omitted `</tr>`, an omitted `</td>`, a head section with no `</thead>` and a foot section with no `</tfoot>` each stay set aside, each asserted against its exact present-day reason | `@pure`, `@error` | 4 green |
+| 2 a tbody is closed by its own table's end tag only | an open tbody met by `</a>` (the card's `</tbody>` and `</table>` both dropped) stays refused with `closing tag </a> does not match an open element` | `@pure`, `@error` | counted in rule 3 below |
+| 2 the fetch still stops on another break | `fetch --source wttj` still exits 1 with `fetch.message-quarantined` naming a digest whose `</tr>` is omitted, and records nothing | `@driving_adapter`, `@error`, `@real-io` | 1 green |
+| 3 today's refusals are unchanged | four breaks (a `</tbody>` with no open tbody; a tbody still open at the end of the document; an open tbody met by a closing tag that is not its table's; an emphasis end tag closing a strong element), each through the screen with its exact reason, and each through the build model as one unreadable message with no row | `@pure`, `@error` | 8 green |
+| 4 a digest that already scans cleanly is unchanged | property: for any of the 11 readable digests with up to three harmless drifts applied (`HARMLESS` of `support/wttj-mutations.mjs`), the screen keeps it and the reader finds exactly one card per advertised card, counted from the digest's own anchors; plus the one invented digest that refuses on its content (`card-without-title`, no title in its card) still refuses with `card 1 has no title` | `@pure`, `@property`, `@error` | 2 green |
+
+Counts by status: RED 7 (4 same-rows examples, 1 same-rows property, 1 screen, 1 `fetch`), green 15 (4 rule 2 examples, 8 rule 3 examples, 1 `fetch` guard, 1 clean-digest property, 1 content-refusal guard). Tests that are error, edge or property cases: 16 of 22.
+
+Rule 4's second half, that every harmful drift still refuses, is already pinned by the existing `HARMFUL` table in `welcome-html-only-fetch.test.mjs` (the screen sets aside every harmful drift) and by the whole suite; it is not duplicated here.
+
+### [REF] Driving ports, fixtures and support
+
+Ports, all already used by this feature's tests: `harvest(messages)` (the pure build-model driving port, in-process, properties allowed) and the `wttj` descriptor's `screen(message)` and `extract(message)` (data and pure functions, the same port `welcome-html-only-fetch.test.mjs` uses), plus `harvest fetch --source wttj --from <d> --to <d>` as a real subprocess over the loopback fake (layer 3, example-only). `scanHtml` of `src/core/html-scan.mjs` is **not** a test port: no existing test imports it, every existing test reaches the scanner through the reader, so the tree equality of DR-0026 rule 1 (the tree is identical) is observed as equality of the whole build model instead of equality of trees. Rows carry the card's employer, title, location, link and salary, so two digests that agree on the model agree on every card the reader takes from the tree.
+
+Fixtures: no file was added under `fixtures/wttj/`, and no fixture was edited. The digests come from the 13 invented records already there, through `welcomeAlertRecord` and `aDigest`, which is the synthetic digest builder this feature has used since release R1.
+
+New support, one file, `tests/acceptance/job-alert-harvester/support/wttj-end-tags.mjs`: each end-tag shape is `{ name, apply(html) -> html }`, and a shape that must keep refusing also carries the `reason` the scanner gives for it today. Shapes: the first card table's `</tbody>` dropped (the shape DR-0026 describes, an anchor-wrapped table whose tbody sits inside outer layout tables); every card table's dropped; the outer layout table's dropped; `</tr>` dropped; `</td>` dropped; a `<thead>` row added with no `</thead>`; a `<tfoot>` row added with no `</tfoot>`; a second `</tbody>` with nothing open to close; the document cut off while the outer tbody is open; the card's `</tbody>` and `</table>` both dropped; an `</em>` closing a `<strong>`. The module also exports `cardAnchorCount`, which counts a digest's cards from its anchors so the rule 4 property has an oracle that does not come from the reader. Its two added strings, `Top matches for you` and `Sent to you by Example Jobs`, are invented; it adds no host, address or link. `support/wttj-mutations.mjs` was not touched, so the `HARMLESS` and `HARMFUL` tables of the existing tests are unchanged.
+
+Each shape was checked to be a real change to the digest (not a silent no-op) and to produce the reason the table claims, on `one-card`, `resend-two-cards` and `three-cards`, before the tests were written.
+
+### [REF] Test status
+
+`npx vitest run tests/acceptance/job-alert-harvester/welcome-omitted-tbody-end-tag.test.mjs`: 22 tests, 7 failed, 15 passed, 0.9 s. Full suite: 1783 tests, 1776 pass, 7 fail, all 7 in the new file; every existing test still passes (1761 before, all green). `npm run check:arch` reports no dependency violation. Per file: `welcome-omitted-tbody-end-tag.test.mjs` 7 red, 15 green; `support/wttj-end-tags.mjs` is support with no test of its own.
+
+The 7 are RED, not BROKEN. Each fails on an assertion about behaviour that does not exist yet: the digest is reported as one unreadable message instead of none (4 example tests and the property), the screen answers `wttj.unreadable: closing tag </table> does not match an open element` instead of null, and `fetch` exits 1 with `fetch.message-quarantined` instead of 0. None fails on an import, a fixture or a setup error. No test is marked skip: the lead applies the convention. Budget: every pure test is at or under 12 ms, the two `fetch` tests are about 250 ms each.
+
+### [REF] Pinned wording and decisions (flagged for human review)
+
+DR-0026 left these open. Each is pinned by a test and is a candidate for change at review.
+
+1. The refusal texts. DR-0026 rule 3 says the other breaks are "refused as before" without naming the texts, so the tests pin the scanner's present wording exactly: `closing tag </x> does not match an open element` and `element <x> is never closed`, with the screen prefix `wttj.unreadable: `. A crafter who reworded a refusal while fixing the rule would turn 12 green tests red. Say if the texts should be pinned loosely (a pattern) instead.
+2. The head and foot sections. No invented fixture has a `<thead>` or a `<tfoot>`, so the rule 2 cases for them add one to a card table and drop its end tag. That is the only place a tag is added rather than dropped. It is the test that distinguishes DR-0026's chosen Option A (close `tbody` alone) from its rejected Option B (treat every optional end tag as implied): under Option B these two tests would go red.
+3. Tree equality is observed as model equality. See the ports note above. If the human wants the tree compared directly, `scanHtml` becomes a test port and these tests gain a direct comparison; that is a wider change than DR-0026 asks for.
+4. The outer layout table case. DR-0026 names one digest whose single `tbody` is inside the card table. The tests also drop the outer layout table's `</tbody>`, because the rule as written is about `tbody` and `table`, not about one nesting depth. Say if the rule should hold only for the card table.
+5. The never-closed case is built by cutting the document short at its last `</tbody>`, which is the only way to leave a `tbody` open at the end with no `</table>` after it. So that test also carries a truncated document, as DR-0021's existing truncation case does.
+
+### [REF] Self-completeness audit (nw-at-completeness-check)
+
+Self-assessed, not run through a reviewer: ACCEPTABLE_WITH_DOCUMENTED_GAPS. Both directions close for the four rules of DR-0026, and every test traces to one of them. Gaps:
+- The real digest of 2025-11-05 that DR-0026 was written for is personal data and cannot be committed, so no test reads it. The shape is reproduced from the invented fixtures, which share the template. Unverified: that the real digest differs from the invented ones in no other way, and that the second stopped digest of about 2025-11-07 has the same cause (DR-0026 says it was not examined).
+- No test covers a `tbody` left open with another element opened inside it before the `</table>` arrives (for example a `tbody` whose last row is also unclosed). That is two omitted end tags at once, which rule 2 keeps refusing through the `</tr>` and `</td>` cases, but not in combination.
+- No test covers `<tbody>` written with attributes other than the fixture's `class`, or an upper-case `</TBODY>`. The scanner lower-cases tag names before matching, and the existing entity and markup tests cover case elsewhere.
+- Performance is not re-measured here. The existing reparse-budget test (a three-job digest under 10 ms) stays green and covers it.
+
+### [REF] Left for DELIVER and the human
+
+- Make the 7 RED tests pass with the one change DR-0026 names: in `step` of `src/core/html-scan.mjs`, a `</table>` that arrives while `tbody` is the innermost open element closes the `tbody` and then the table. Nothing else in the scanner, the reader, the screen or the fetch loop changes.
+- How the red tests are held: the convention of releases R1, R2 and slice 03c applies. The lead commits the 7 RED tests as `it.skip` (`it.skip.each` for the table-driven one) and DELIVER enables them one at a time; `grep -rn "it\.skip" tests/acceptance/job-alert-harvester` must be empty at release.
+- The human decides whether the pinned refusal texts above stand, and whether the outer-layout-table case belongs in the rule.
+- Unverified: that the rule clears the whole stopped fetch (only a real run over the real mailbox shows that, and none may run here); DR-0026's own exception, that a digest reading cleanly under the rule could still show a wrong card in the Sheet, has no offline test.
