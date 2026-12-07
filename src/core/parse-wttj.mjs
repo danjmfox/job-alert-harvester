@@ -39,22 +39,51 @@ const sterlingSalaryIn = (line) => {
 
 const needed = (value, what, position) => value || refuseMessage(`card ${position} has no ${what}`);
 
-function readCard(anchor, position) {
-  const href = needed(anchor.attributes.href, 'link', position);
-  const paragraphs = descendantsIn(anchor).filter(named('p'));
-  if (paragraphs.length !== 3) refuseMessage(`card ${position} has ${paragraphs.length} paragraphs, expected 3 or 4`);
-  const [employerParagraph, , titleParagraph] = paragraphs;
+const unmatched = (position, detail) => refuseMessage(`card ${position} does not match the four-paragraph layout: ${detail}`);
 
-  const company = needed(tidy(textOf(descendantsIn(employerParagraph).find(named('strong')) ?? '')), 'employer', position);
-  const title = needed(tidy(textOf(descendantsIn(titleParagraph).find(named('strong')) ?? '')), 'title', position);
-  const emphasis = descendantsIn(titleParagraph).find(named('em'));
+const strongTextIn = (paragraph) => tidy(textOf(descendantsIn(paragraph).find(named('strong')) ?? ''));
+const emphasisIn = (paragraph) => descendantsIn(paragraph).find(named('em'));
+
+const rowOf = ({ company, title, location, href, salary }) => ({
+  dedupKey: fuzzyKey('wttj', company, title, location),
+  title,
+  company,
+  location,
+  advertLink: href,
+  minSalary: salary.min,
+  maxSalary: salary.max,
+});
+
+/** Layout 1 (DR-0021): the employer, the tagline, then the title, a line break and an em of [salary,] location. */
+function readThreeParagraphCard(paragraphs, href, position) {
+  const [employerParagraph, , titleParagraph] = paragraphs;
+  const company = needed(strongTextIn(employerParagraph), 'employer', position);
+  const title = needed(strongTextIn(titleParagraph), 'title', position);
+  const emphasis = emphasisIn(titleParagraph);
   const lines = emphasis ? linesOf(emphasis) : [];
   if (lines.length < 1 || lines.length > 2) refuseMessage(`card ${position} has ${lines.length} detail lines, expected 1 or 2`);
   const location = needed(lines.at(-1), 'location', position);
+  return rowOf({ company, title, location, href, salary: sterlingSalaryIn(lines.length === 2 ? lines[0] : null) });
+}
 
-  const salary = sterlingSalaryIn(lines.length === 2 ? lines[0] : null);
+/** Layout 2 (DR-0027 rule 2): the title and a line break, the company, the tagline with an empty em, the location emphasised. No salary (rule 3). */
+function readFourParagraphCard(paragraphs, href, position) {
+  const [titleParagraph, companyParagraph, taglineParagraph, locationParagraph] = paragraphs;
+  const taglineEmphasis = emphasisIn(taglineParagraph);
+  if (taglineEmphasis === undefined) unmatched(position, 'no emphasis in the third paragraph');
+  if (tidy(textOf(taglineEmphasis)) !== '') unmatched(position, 'text in the third paragraph\'s emphasis');
+  const title = needed(strongTextIn(titleParagraph), 'title', position);
+  const company = needed(strongTextIn(companyParagraph), 'employer', position);
+  const location = needed(tidy(textOf(emphasisIn(locationParagraph) ?? '')), 'location', position);
+  return rowOf({ company, title, location, href, salary: { min: null, max: null } });
+}
 
-  return { dedupKey: fuzzyKey('wttj', company, title, location), title, company, location, advertLink: href, minSalary: salary.min, maxSalary: salary.max };
+function readCard(anchor, position) {
+  const href = needed(anchor.attributes.href, 'link', position);
+  const paragraphs = descendantsIn(anchor).filter(named('p'));
+  if (paragraphs.length === 3) return readThreeParagraphCard(paragraphs, href, position);
+  if (paragraphs.length === 4) return readFourParagraphCard(paragraphs, href, position);
+  return refuseMessage(`card ${position} has ${paragraphs.length} paragraphs, expected 3 or 4`);
 }
 
 /** One message -> the raw rows its cards advertise. Refuses a message it cannot read in full. */

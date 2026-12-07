@@ -115,7 +115,7 @@ describe('@driving_port a followed company\'s alert becomes one Jobs row (DR-002
 });
 
 describe('@pure the second layout takes each field from its own paragraph (DR-0027 rules 2, 3 and 6)', () => {
-  it.skip('keeps the bracketed part of the title whole, reads the company from the second paragraph and the location from the emphasis of the fourth', () => {
+  it('keeps the bracketed part of the title whole, reads the company from the second paragraph and the location from the emphasis of the fourth', () => {
     // Given a followed company's alert, whose title carries a bracketed part and whose location sits inside a span
     const record = aSecondLayoutDigest();
 
@@ -165,7 +165,7 @@ describe('@pure the second layout takes each field from its own paragraph (DR-00
 });
 
 describe('@pure a four-paragraph card whose third paragraph holds text is refused and names the card (DR-0027 rule 4)', () => {
-  it.skip.each([salaryInTheEmptyEmphasis, adviceInTheEmptyEmphasis].map((shape) => ({ name: shape.name, shape })))('@error sets aside an alert with $name, making no row from it', ({ shape }) => {
+  it.each([salaryInTheEmptyEmphasis, adviceInTheEmptyEmphasis].map((shape) => ({ name: shape.name, shape })))('@error sets aside an alert with $name, making no row from it', ({ shape }) => {
     // Given an alert whose card holds text where the new layout holds an empty emphasis, which may be where a salary appears
     const record = aDigestWith(shape);
 
