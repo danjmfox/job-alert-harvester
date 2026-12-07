@@ -42,7 +42,7 @@ const needed = (value, what, position) => value || refuseMessage(`card ${positio
 function readCard(anchor, position) {
   const href = needed(anchor.attributes.href, 'link', position);
   const paragraphs = descendantsIn(anchor).filter(named('p'));
-  if (paragraphs.length !== 3) refuseMessage(`card ${position} has ${paragraphs.length} paragraphs, expected 3`);
+  if (paragraphs.length !== 3) refuseMessage(`card ${position} has ${paragraphs.length} paragraphs, expected 3 or 4`);
   const [employerParagraph, , titleParagraph] = paragraphs;
 
   const company = needed(tidy(textOf(descendantsIn(employerParagraph).find(named('strong')) ?? '')), 'employer', position);

@@ -179,7 +179,7 @@ describe('@pure a four-paragraph card whose third paragraph holds text is refuse
 });
 
 describe('@pure a card whose paragraph count matches neither layout is refused with that count (DR-0027 rule 5)', () => {
-  it.skip.each(REFUSED_COUNT_SHAPES.map((shape) => ({ name: shape.name, shape })))('@error sets aside an alert whose card has $name', ({ shape }) => {
+  it.each(REFUSED_COUNT_SHAPES.map((shape) => ({ name: shape.name, shape })))('@error sets aside an alert whose card has $name', ({ shape }) => {
     // Given an alert whose card has neither three nor four paragraphs
     const record = aDigestWith(shape);
 
