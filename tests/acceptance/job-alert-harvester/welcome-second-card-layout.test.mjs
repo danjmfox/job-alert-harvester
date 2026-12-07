@@ -97,7 +97,7 @@ describe('@pure every alert of the existing layout reads to exactly the cards it
 });
 
 describe('@driving_port a followed company\'s alert becomes one Jobs row (DR-0027 rules 2, 3 and 6)', () => {
-  it.skip('shows the job, the company, the location and the card link, with every pay cell blank and the tagline nowhere', () => {
+  it('shows the job, the company, the location and the card link, with every pay cell blank and the tagline nowhere', () => {
     // Given a cached alert whose single card uses the four-paragraph layout
     const folder = aFolderHolding({ records: [aSecondLayoutDigest()] });
 
@@ -126,7 +126,7 @@ describe('@pure the second layout takes each field from its own paragraph (DR-00
     expect(cards).toEqual([asCard(FOLLOWED_ADVERT)]);
   });
 
-  it.skip('gives the job the same key as the existing layout gives the same company, title and location', () => {
+  it('gives the job the same key as the existing layout gives the same company, title and location', () => {
     // Given the same job advertised in a card of each layout
     const second = aSecondLayoutDigest();
     const first = aFirstLayoutDigest();
@@ -138,7 +138,7 @@ describe('@pure the second layout takes each field from its own paragraph (DR-00
     expect(fromSecond).toBe(keyOfTheCardIn(first));
   });
 
-  it.skip('counts the job advertised in both layouts as one job seen twice', () => {
+  it('counts the job advertised in both layouts as one job seen twice', () => {
     // Given the same job advertised on one day under the existing layout and the next day under the new one
     const first = aFirstLayoutDigest({ on: '2026-11-04' });
     const second = aSecondLayoutDigest({ on: '2026-11-05' });
@@ -152,7 +152,7 @@ describe('@pure the second layout takes each field from its own paragraph (DR-00
     expect(model.jobs.rows[0]).toMatchObject({ Company: FOLLOWED_ADVERT.company, Job: FOLLOWED_ADVERT.job, 'Times Seen': 2, 'First Seen': first.date });
   });
 
-  it.skip('reads both cards of an alert that carries one card of each layout', () => {
+  it('reads both cards of an alert that carries one card of each layout', () => {
     // Given an alert whose first card uses the existing layout and whose second uses the new one
     const record = aMixedLayoutDigest();
 
@@ -220,7 +220,7 @@ describe('@pure a four-paragraph card in another shape is refused and says what 
 });
 
 describe('@pure the screen keeps an alert of the new layout and sets aside every shape the reader cannot read (DR-0027 rules 2, 4 and 5, DDD-16)', () => {
-  it.skip('keeps a followed company\'s alert, and the reader finds its one card', () => {
+  it('keeps a followed company\'s alert, and the reader finds its one card', () => {
     // Given a followed company's alert
     const record = aSecondLayoutDigest();
 
@@ -232,7 +232,7 @@ describe('@pure the screen keeps an alert of the new layout and sets aside every
     expect(wttj.extract(record)).toHaveLength(1);
   });
 
-  it.skip.each(REFUSED_SHAPES.map((shape) => ({ name: shape.name, shape })))('@error sets aside an alert whose card has $name, with the reason the reader gives', ({ shape }) => {
+  it.each(REFUSED_SHAPES.map((shape) => ({ name: shape.name, shape })))('@error sets aside an alert whose card has $name, with the reason the reader gives', ({ shape }) => {
     // Given an alert whose card matches neither layout
     const record = aDigestWith(shape);
 
@@ -246,7 +246,7 @@ describe('@pure the screen keeps an alert of the new layout and sets aside every
 });
 
 describe('@driving_adapter harvest fetch covers a day whose alert uses the second layout (DR-0027 rule 2, DR-0022 rule 2)', () => {
-  it.skip('@real-io caches it with its raw HTML, reports one message, records its day and exits 0', async () => {
+  it('@real-io caches it with its raw HTML, reports one message, records its day and exits 0', async () => {
     // Given Gmail holds, on 2026-11-05, one followed company's alert of the four-paragraph layout
     const digest = aSecondLayoutDigest({ on: '2026-11-05' });
     const operator = anOperatorWith({ mailbox: [anHtmlOnlyGmailResource({ record: digest })] });
