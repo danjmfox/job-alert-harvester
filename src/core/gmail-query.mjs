@@ -16,12 +16,24 @@ const assertCalendarDay = (value, label) => {
   }
 };
 
+const assertQuotableSubject = (subject) => {
+  if (subject.trim() === '' || /["\\\p{Cc}]/u.test(subject)) {
+    throw new Error(`gmailWindowQuery: subject must be non-blank and free of double quotes, backslashes and control characters, got ${JSON.stringify(subject)}`);
+  }
+};
+
+const subjectTerm = (subject) => {
+  if (subject === undefined) return '';
+  assertQuotableSubject(subject);
+  return ` subject:"${subject}"`;
+};
+
 /**
  * @param {{ from: string, to: string }} window inclusive UTC calendar days
- * @param {{ sender: string }} options
+ * @param {{ sender: string, subject?: string }} options subject narrows the list to mail whose subject holds that phrase
  * @returns {string} a Gmail query bounded at UTC midnight either side
  */
-export function gmailWindowQuery(window, { sender } = {}) {
+export function gmailWindowQuery(window, { sender, subject } = {}) {
   if (!sender) {
     throw new Error('gmailWindowQuery: a sender is required — an unbounded query would read the whole mailbox');
   }
@@ -34,5 +46,5 @@ export function gmailWindowQuery(window, { sender } = {}) {
   const after = epochSecondsAtUtcMidnight(window.from);
   // `before` is midnight of the day after `to`, so `to` itself is included.
   const before = epochSecondsAtUtcMidnight(window.to) + SECONDS_PER_DAY;
-  return `from:${sender} after:${after} before:${before}`;
+  return `from:${sender}${subjectTerm(subject)} after:${after} before:${before}`;
 }

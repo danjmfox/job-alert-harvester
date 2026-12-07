@@ -46,11 +46,11 @@ const WITH_CARD_FREE_BODY = (record) => ({ ...record, htmlBody: '<html><body><p>
 const isControl = (character) => /[\p{Cc}]/u.test(character);
 
 describe('@pure gmailWindowQuery adds the source\'s subject term after the sender term (DR-0025 rule 1)', () => {
-  it.skip('puts subject:"<term>" between the sender and the day bounds', () => {
+  it('puts subject:"<term>" between the sender and the day bounds', () => {
     expect(gmailWindowQuery(ONE_DAY, { sender: WELCOME_SENDER, subject: TERM })).toBe(`from:${WELCOME_SENDER} subject:"${TERM}" ${ONE_DAY_BOUNDS}`);
   });
 
-  it.skip.each([
+  it.each([
     { name: 'a multi-day window', window: { from: '2026-10-09', to: '2026-10-11' }, bounds: THREE_DAYS_BOUNDS },
     { name: 'a window across a year boundary', window: { from: '2026-12-31', to: '2026-12-31' }, bounds: 'after:1798675200 before:1798761600' },
   ])('keeps the day bounds for $name and the same order of terms', ({ window, bounds }) => {
@@ -64,20 +64,20 @@ describe('@pure gmailWindowQuery adds the source\'s subject term after the sende
     },
   );
 
-  it.skip('@error refuses a blank term, which would look narrowed and select every message', () => {
+  it('@error refuses a blank term, which would look narrowed and select every message', () => {
     for (const subject of ['', '   ']) expect(() => gmailWindowQuery(ONE_DAY, { sender: WELCOME_SENDER, subject })).toThrowError(/subject/);
   });
 });
 
 describe('@pure a subject term is written into the query safely (DR-0025 rule 1; the escaping rule is pinned here and flagged for review)', () => {
-  it.skip.each(['Hello: world', 'C++ (remote) - lead', 'Ça va & plus', "it's here", 'a:b from:other@example.invalid-ish', 'after:5', 'New match: 50%'])(
+  it.each(['Hello: world', 'C++ (remote) - lead', 'Ça va & plus', "it's here", 'a:b from:other@example.invalid-ish', 'after:5', 'New match: 50%'])(
     'carries %j inside the quotes unchanged',
     (subject) => {
       expect(gmailWindowQuery(ONE_DAY, { sender: WELCOME_SENDER, subject })).toBe(`from:${WELCOME_SENDER} subject:"${subject}" ${ONE_DAY_BOUNDS}`);
     },
   );
 
-  it.skip.each([
+  it.each([
     { name: 'a double quote', subject: 'New "match"' },
     { name: 'a quote that would close the phrase and add a term', subject: 'x" from:someone@example.invalid "y' },
     { name: 'a backslash', subject: 'New \\match' },
@@ -87,7 +87,7 @@ describe('@pure a subject term is written into the query safely (DR-0025 rule 1;
     expect(() => gmailWindowQuery(ONE_DAY, { sender: WELCOME_SENDER, subject })).toThrowError(/subject/);
   });
 
-  it.skip('@property writes any acceptable term as one quoted phrase, with the sender first and the bounds last', () => {
+  it('@property writes any acceptable term as one quoted phrase, with the sender first and the bounds last', () => {
     const acceptable = fc.string({ minLength: 1, unit: 'grapheme' }).filter((term) => term.trim() !== '' && ![...term].some((c) => c === '"' || c === '\\' || isControl(c)));
     holds(
       fc.property(acceptable, (subject) => {
@@ -98,7 +98,7 @@ describe('@pure a subject term is written into the query safely (DR-0025 rule 1;
     );
   });
 
-  it.skip('@property refuses any term holding a double quote, wherever it falls', () => {
+  it('@property refuses any term holding a double quote, wherever it falls', () => {
     holds(
       fc.property(fc.string({ unit: 'grapheme' }), fc.string({ unit: 'grapheme' }), (before, after) => {
         expect(() => gmailWindowQuery(ONE_DAY, { sender: WELCOME_SENDER, subject: `${before}"${after}` })).toThrowError(/subject/);
@@ -108,7 +108,7 @@ describe('@pure a subject term is written into the query safely (DR-0025 rule 1;
 });
 
 describe('@pure the descriptors say which subject each source lists (DR-0025 rules 1 and 2, DR-0006 descriptors are data)', () => {
-  it.skip('gives Welcome to the Jungle the term "New match"', () => {
+  it('gives Welcome to the Jungle the term "New match"', () => {
     expect(wttj.subject).toBe(TERM);
   });
 
@@ -134,7 +134,7 @@ describe('@pure the loopback fake filters a list by subject the way Gmail\'s sub
 });
 
 describe('@driving_adapter harvest fetch lists only the mail whose subject carries the source\'s term (DR-0025 rules 1 and 3)', () => {
-  it.skip('asks Gmail for the day with the subject term after the sender, and probes the sender with no subject term', async () => {
+  it('asks Gmail for the day with the subject term after the sender, and probes the sender with no subject term', async () => {
     // Given Gmail holds a Welcome to the Jungle digest on 2026-10-09
     const digest = aDigest(WelcomeAlert.THREE_CARDS, { on: '2026-10-09' });
     const operator = anOperatorWith({ mailbox: [anHtmlOnlyGmailResource({ record: digest })] });
@@ -176,7 +176,7 @@ describe('@driving_adapter harvest fetch lists only the mail whose subject carri
     assertStateDelta(before, observedFetch(operator), { universe: FETCH_UNIVERSE });
   }, SLOW);
 
-  it.skip('@error does not refuse a sender whose only mail is not alert mail: the probe passes and the day is covered with no messages (DR-0025 rule 3)', async () => {
+  it('@error does not refuse a sender whose only mail is not alert mail: the probe passes and the day is covered with no messages (DR-0025 rule 3)', async () => {
     // Given the sender has mailed Dan only an onboarding email, on 2026-10-09
     const onboarding = aNonAlertMessage({ id: 'n1', subject: NonAlert.ONBOARDING, on: '2026-10-09' });
     const operator = anOperatorWith({ mailbox: [onboarding] });
@@ -205,7 +205,7 @@ describe('@driving_adapter a day with one digest and other mail from the sender 
     return { digest, ids: { onboarding: onboarding.id, confirmation: confirmation.id }, operator: anOperatorWith({ mailbox: [anHtmlOnlyGmailResource({ record: digest }), onboarding, confirmation] }) };
   };
 
-  it.skip('@walking_skeleton @driving_adapter @real-io records the day with one message, caches only the digest, and exits 0', async () => {
+  it('@walking_skeleton @driving_adapter @real-io records the day with one message, caches only the digest, and exits 0', async () => {
     // Given Gmail holds, on 2026-10-09, one digest, an onboarding email and an application confirmation from the same sender
     const { digest, operator } = aDayWithOneDigestAndTwoOthers();
     const before = observedFetch(operator);
@@ -223,7 +223,7 @@ describe('@driving_adapter a day with one digest and other mail from the sender 
     });
   }, SLOW);
 
-  it.skip('never asks Gmail for the other mail, in either format, so it is neither listed nor read', async () => {
+  it('never asks Gmail for the other mail, in either format, so it is neither listed nor read', async () => {
     // Given the same day
     const { digest, ids, operator } = aDayWithOneDigestAndTwoOthers();
 
@@ -238,7 +238,7 @@ describe('@driving_adapter a day with one digest and other mail from the sender 
     expect(asked).not.toContain(ids.confirmation);
   }, SLOW);
 
-  it.skip('@error leaves every day covered when digests and other mail interleave over several days, counting only the digests', async () => {
+  it('@error leaves every day covered when digests and other mail interleave over several days, counting only the digests', async () => {
     // Given 2026-10-09 has a digest and a confirmation, 2026-10-10 only a confirmation, and 2026-10-11 a digest and an onboarding email
     const first = aDigest(WelcomeAlert.THREE_CARDS, { on: '2026-10-09' });
     const third = aDigest(WelcomeAlert.ONE_CARD, { on: '2026-10-11' });
@@ -286,7 +286,7 @@ describe('@driving_adapter mail that matches the subject but holds no readable c
     });
   }, SLOW);
 
-  it.skip('@error names the broken digest and not the other mail from the sender, and still never reads that other mail', async () => {
+  it('@error names the broken digest and not the other mail from the sender, and still never reads that other mail', async () => {
     // Given one digest with a card that has no title, beside an application confirmation, on the same day
     const broken = aDigest(WelcomeAlert.CARD_WITHOUT_TITLE, { on: '2026-10-09' });
     const confirmation = aNonAlertMessage({ id: 'n2', subject: NonAlert.APPLICATION_RECEIVED, on: '2026-10-09' });

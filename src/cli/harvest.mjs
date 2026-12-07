@@ -203,7 +203,7 @@ async function runFetch(options) {
   const store = credentialStore();
   const jitter = Math.random;
   const tokenSource = createGoogleTokenSource({ store, fetch, endpoints, nowMs: Date.now, sleep, jitter });
-  const source = createGmailApiSource({ store, tokenSource, get: (url, init) => fetch(url, { ...init, method: 'GET' }), endpoints, sender: descriptor.sender, sleep, jitter });
+  const source = createGmailApiSource({ store, tokenSource, get: (url, init) => fetch(url, { ...init, method: 'GET' }), endpoints, sender: descriptor.sender, subject: descriptor.subject, sleep, jitter });
 
   return runFetchLoop({
     range,
