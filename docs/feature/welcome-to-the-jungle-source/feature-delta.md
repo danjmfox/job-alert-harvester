@@ -1565,3 +1565,108 @@ Test counts: the slice file 22 of 22 green. Full `npm test` 104 files, 1783 test
 Order of work: the four same-rows examples were enabled first and failed on their own assertion (`model.unparsed` held one unreadable message instead of none), which the scanner change turned green. The remaining three (the same-rows property, the screen case and the `fetch` case) passed on being enabled, with no further code change. Each was checked against the pre-change scanner to confirm it is a real red test and not a test that would pass either way.
 
 Unverified: that the rule clears the whole stopped fetch of 2026-12-07, since only a real run over the real mailbox shows that and none was run here; that the second stopped digest of about 2025-11-07 has this cause, which DR-0026 already records as assumed; DR-0026's own exception, that a digest reading cleanly under this rule could still show a wrong card in the Sheet.
+
+## Wave: DISTILL / [REF] Slice: second card layout (DR-0027)
+
+Doc type: Reference. Scope: DR-0027 (the card reader recognises a second layout, for a followed company's new-job alert, status accepted 2026-12-07), which refines DR-0021 (HTML in core is read by a small scanner, fields by fixed position). Date: 2026-12-07. Branch `docs/dr-0027-second-card-layout`. Nothing under `src/` was written, nothing was committed, and no existing test, support module or fixture was edited: `git status` shows two new files and nothing modified. No test calls Gmail, Sheets or any real host, and no real credential or `.cache/` was read: `fetch` runs as a real subprocess over the Gmail loopback fake, every digest is invented text inside the envelope of an invented record of `fixtures/wttj/`, and the one host is example.invalid. Reconciliation passed, 0 contradictions: DR-0027 leaves DR-0022 (coverage claims only cached days) rules 2 and 3 in force, keeps the reader in `src/core` with no new dependency, leaves DR-0025 (a source may narrow its Gmail query by subject) untouched because this alert's subject still starts `New match:`, and the earlier waves say nothing about a second card layout. Paradigm functional; Tier A only (no state machine over a domain-rich journey).
+
+### [REF] Scenario list with tags
+
+All in `tests/acceptance/job-alert-harvester/welcome-second-card-layout.test.mjs`: 33 tests, 20 RED, 13 green.
+
+| DR-0027 rule | Tests | Tags | Status |
+|---|---|---|---|
+| 1 layout 1 behaviour does not change | table over all 12 invented alerts of the three-paragraph layout: each reads to exactly the employer, title, location, card link and salary it advertises, card by card in document order, and the screen keeps it. The expected cards are written off the fixtures by hand (`FIRST_LAYOUT_CARDS`), so a reader that starts taking a field from another position fails the table | `@pure` | 12 green |
+| 2, 3, 6 the row a followed company's alert gives | the real rebuild over a folder holding one such alert: one Jobs row with the job, the company, the location and the card link, every pay cell blank, and the tagline in no cell | `@driving_port` | 1 RED |
+| 2, 3, 6 each field comes from its own paragraph | the card reads to the whole title with its bracketed part from paragraph 1, the company from paragraph 2, the location from the emphasis of paragraph 4 (read through the `span` the emphasis wraps it in), and no salary | `@pure` | 1 RED |
+| 6 the key is built as layout 1 builds it | the same company, title and location advertised in a card of each layout give the same deduplication key | `@pure` | 1 RED |
+| 6 one job, not two | the same job advertised under layout 1 on one day and layout 2 on the next is one row, seen twice, first seen on the earlier day | `@pure` | 1 RED |
+| 2 both layouts in one message | an alert carrying one card of each layout reads to both cards, each from its own layout, in document order | `@pure` | 1 RED |
+| 4 no salary is guessed at | a card whose third paragraph's emphasis holds a salary figure, and one whose emphasis holds a line of advice, are each set aside with a reason that names the card, and no row is made | `@pure`, `@error` | 2 RED |
+| 5 a paragraph count the reader knows neither of | a two-paragraph card and a five-paragraph card are each set aside with `card 1 has N paragraphs, expected 3 or 4`, and no row is made | `@pure`, `@error` | 2 RED |
+| 5 four paragraphs in another shape | the company first and the title second (the break with the title), and the location not emphasised, are each set aside saying what does not match, so neither field can land in the other's cell; plus the existing `extraParagraph` drift (a three-paragraph card with one line added) keeps being set aside, now with the four-paragraph reason | `@pure`, `@error` | 3 RED |
+| 2 the screen keeps the new layout | the `wttj` screen returns null for a followed company's alert and the reader finds its one card | `@pure` | 1 RED |
+| 4, 5 the screen sets aside what the reader refuses | table over all six refused shapes: the screen returns `wttj.unreadable: <reason>` with the exact reason, and the extractor still refuses the message (DDD-16) | `@pure`, `@error` | 6 RED |
+| 2 the fetch no longer stops on the day | `fetch --source wttj` caches the alert with its raw HTML, reports one message, records its day and exits 0 with no set-aside line | `@driving_adapter`, `@real-io` | 1 RED |
+| 5 the fetch still stops on a shape it cannot read | `fetch --source wttj` still exits 1 with `fetch.message-quarantined` naming the alert whose third paragraph holds a salary figure, and caches and records nothing | `@driving_adapter`, `@error`, `@real-io` | 1 green |
+
+Counts by status: RED 20 (1 rebuild row, 4 pure reading and keying, 2 rule 4, 2 paragraph counts, 3 wrong four-paragraph shapes, 7 screen cases, 1 `fetch`), green 13 (12 layout 1 guards, 1 `fetch` guard). Tests that are error, edge or property cases: 14 of 33. No property is added: the refused shapes are a closed finite set of six, and the layout 1 guard is a closed table of 12 alerts, so examples are the right mechanics; the existing screen-implies-extract property in `welcome-html-only-fetch.test.mjs` already quantifies over drift and stays green.
+
+### [REF] Driving ports, fixtures and support
+
+Ports, all already used by this feature's tests: the `wttj` descriptor's `screen(message)` and `extract(message)` (pure, in-process), `harvest(messages)` (the pure build-model driving port, which reports a refusal rather than throwing it), the real `harvest --in <folder> --out <file>` rebuild through `rebuild()` for the Jobs row, and `harvest fetch --source wttj --from <d> --to <d>` as a real subprocess over the Gmail loopback fake (layer 3, example-only). `scanHtml` is not a test port, as in the DR-0026 slice: every digest built here scans cleanly today, and each refusal is the reader's, not the scanner's.
+
+Fixtures: no file was added under `fixtures/wttj/` and no fixture was edited, so the leak check (`wttj-fixture-leak-check.test.mjs`, which pins the folder to one file per named alert) and `ALL_WELCOME_ALERTS` in `welcome-yield-per-source.test.mjs` are untouched.
+
+New support, one file, `tests/acceptance/job-alert-harvester/support/wttj-second-layout.mjs`. It builds a card of the second layout from four invented paragraphs, drops it into the envelope of `fixtures/wttj/one-card.json` in place of that record's own card, and throws a WHAT/WHY/HOW error if the envelope ever stops holding a card to replace, so a silent no-op cannot pass as a test result. It exports: `FOLLOWED_ADVERT` (the invented job: Fourth Coffee Digital, `Delivery Manager (Payments)`, tagline `Ordering tools for independent coffee shops`, location `London, United Kingdom`, no salary); `secondLayoutParagraphs` and `firstLayoutParagraphs`; `aCardHolding`; the digest builders `aSecondLayoutDigest`, `aFirstLayoutDigest` (the same job in a layout 1 card, for the key comparison), `aMixedLayoutDigest` and `aDigestWith(shape)`; the six refused shapes with the reason each is pinned to; the refusal builders `paragraphCountRefusal` and `fourParagraphRefusal`; and `FIRST_LAYOUT_CARDS`, the hand-written oracle for rule 1. Its only salary figure is £95K and its only host is example.invalid; it adds no address, token or tracking value. `support/wttj-mutations.mjs`, `support/wttj-end-tags.mjs`, `support/wttj-fixtures.mjs` and `support/wttj-fetch.mjs` were not touched.
+
+Each digest and each refused shape was checked against the unchanged reader before the tests were written: every one scans cleanly, the three readable digests refuse today only on the paragraph count (`card 1 has 4 paragraphs, expected 3`, and `card 2 ...` for the mixed one), and `FIRST_LAYOUT_CARDS` matches what the reader gives for all 12 alerts today.
+
+### [REF] Test status
+
+`npx vitest run tests/acceptance/job-alert-harvester/welcome-second-card-layout.test.mjs`: 33 tests, 20 failed, 13 passed, 0.95 s. Full suite: 105 files, 1816 tests, 20 failed, 1796 passed, 52 s; every one of the 1783 tests that existed before this slice still passes (1796 − 13 green of mine = 1783). `npm run check:arch` reports no dependency violation (67 modules, 136 dependencies cruised). Per file: `welcome-second-card-layout.test.mjs` 20 red, 13 green; `support/wttj-second-layout.mjs` is support with no test of its own.
+
+The 20 are RED, not BROKEN. Every one fails on its own assertion about behaviour that does not exist yet: the Jobs tab holds no row instead of one, the cards read as `refused: card 1 has 4 paragraphs, expected 3` instead of the advert, the key reads as that refusal instead of the layout 1 key, the build reports one unreadable message instead of none, the refusals carry `expected 3` instead of `expected 3 or 4` or the four-paragraph reason, the screen answers `wttj.unreadable: card 1 has 4 paragraphs, expected 3` instead of null, and `fetch` exits 1 with `fetch.message-quarantined` instead of 0. A refusal thrown by the reader is turned into a value by the test's own `orRefusal` helper, so no test fails by an escaping exception, and none fails on an import, a fixture or a setup error. No test is marked skip or expected-fail: unlike the earlier slices of this feature, the 20 RED tests are committed red, on the lead's instruction for this slice, so the red and green counts above are what a fresh checkout shows. Budget: the 29 pure tests are 3 ms or less each, the rebuild test is about 330 ms and the two `fetch` tests about 200 ms each, all subprocess work.
+
+### [REF] Existing tests that pin the old refusal wording
+
+**None.** DR-0027 rule 5 provides for existing tests that pin `card N has M paragraphs, expected 3` to be replaced in the same change; there are none to replace. `grep -rn "expected 3" --include=*.mjs --include=*.js .` matches one line in the whole repository, `src/core/parse-wttj.mjs:45`, and `grep -rn "paragraphs" tests/` matches only the two shape names in `support/wttj-mutations.mjs` (`two paragraphs in the card`, `four paragraphs in the card`), which are test-side labels, not assertions on the reader's wording. The two existing tests that exercise those shapes assert only that the screen gives some non-empty reason and that the extractor refuses (`welcome-html-only-fetch.test.mjs`, the `HARMFUL` table and the screen-implies-extract property), so they stay green under the new wording. The crafter therefore has no existing assertion to rewrite; the only wording in the repository to change is the one line in the reader.
+
+### [REF] Pinned wording and decisions (flagged for the human)
+
+1. **The four-paragraph refusal text.** DR-0027 rule 4 asks only for "a reason that names the card", and rule 5 names only the paragraph-count wording. DISTILL pins `card N does not match the four-paragraph layout: <detail>` with three details: `text in the third paragraph's emphasis`, `no line break after the first paragraph`, `no emphasis in the fourth paragraph`. Nine tests hold it. Say if a looser pin (the prefix plus any non-empty detail) is wanted, or different words.
+2. **A card whose third paragraph's emphasis holds text is refused under the same wording as any other four-paragraph mismatch**, rather than with a reason of its own. Rule 4 gives it its own rule, so a separate text (naming a possible salary) is a live alternative.
+3. **The line break after paragraph 1 is treated as part of the shape.** Rule 2 states it, and it is the only thing that distinguishes the new layout from the same card with the company first and the title second, which would otherwise be read with the two fields swapped and written to the Sheet with no error, the exact failure the DR's Context warns about. One RED test (`the company first and the title second`) exists only to force that check.
+4. **The location is read through a `span` inside the emphasis.** The lead's brief and the real card have the `span`; layout 1's emphasis has none. The tests read the emphasis's text, so an implementation that looks at the emphasis's first child alone fails them.
+5. **The invented advert's location is `London, United Kingdom`, not the `Remote (within the UK)` every existing fixture carries**, so a reader that took the location from anywhere but paragraph 4 could not pass by coincidence.
+6. **The alert's subject is `New match: <job> at <company>`**, which is what DR-0027's Context says the real message carries and what DR-0025's subject filter needs; the `fetch` test depends on it.
+7. **The 20 RED tests are committed red, not held as `it.skip`.** This departs from the convention of releases R1, R2, slice 03c and the DR-0026 slice, on the lead's instruction for this slice. `npm test` is therefore red until DELIVER lands the reader change.
+
+### [REF] Self-completeness audit (nw-at-completeness-check)
+
+Self-assessed, not run through a reviewer: ACCEPTABLE_WITH_DOCUMENTED_GAPS. Both directions close for the six rules of DR-0027, and every test traces to one of them. Gaps:
+- The real message of 2025-11-05 that DR-0027 was written for is personal data and cannot be committed, so no test reads it. Its layout is reproduced from the DR's description. Unverified: that the real card differs from the invented one in no other way, and the DR's own open point, that the company really is in paragraph 2 (its Exceptions already record this as inferred from one card).
+- No test covers a third layout, a four-paragraph card with a salary in a position the project has never seen, or a layout 2 card carrying two locations in its emphasis. Rule 5 and the existing detail-line rule refuse all three, but none is exercised here.
+- No test covers an alert carrying several layout 2 cards. The DR describes this kind of mail as carrying one card; the mixed-layout test covers two cards in one message, so the per-card loop is exercised.
+- The yield row, the Companies tab and Role Family for a layout 2 row are not asserted here: they are derived from the row the reader gives, and the existing slice 01b and slice 02 tests cover that derivation for any Welcome to the Jungle row.
+- Performance is not re-measured. The existing reparse-budget test (a three-job digest under 10 ms) stays green and covers it.
+
+### [REF] Left for DELIVER and the human
+
+- Make the 20 RED tests pass with the change DR-0027 names, in `readCard` of `src/core/parse-wttj.mjs` and nowhere else: read a three-paragraph card as today, read a four-paragraph card that matches the second layout exactly, and refuse anything else with the pinned wording. The screen, the registry, the fetch loop and the scanner do not change.
+- No existing test or fixture needs editing. The standing authorisation of DR-0027 rule 5, for tests that pin the refusal wording the decision changes, has nothing to act on (see the section above).
+- The human decides whether the pinned four-paragraph wording and the line-break check stand as written.
+- Unverified: that this rule clears the whole stopped fetch, since only a real run over the real mailbox shows that and none may run here; whether more kinds of mail from this sender carry layouts the reader has still never seen.
+
+## Wave: DELIVER / [REF] Slice: second card layout (DR-0027)
+
+Doc type: Reference. Scope: DR-0027 (the card reader recognises a second layout, for a followed company's new-job alert, accepted 2026-12-07). Date: 2026-12-07. Branch `docs/dr-0027-second-card-layout`, not pushed. Paradigm functional: the change is confined to `src/core/parse-wttj.mjs`, pure, no class, no mutation, no `node:` builtin.
+
+### [REF] What changed
+
+`readCard` now reads a card by the layout it matches exactly, and splits into two readers:
+
+- `readThreeParagraphCard` is layout 1 unchanged (DR-0027 rule 1): the employer from paragraph 1, the title from paragraph 3, and one or two detail lines from its emphasis, with the sterling salary rule untouched.
+- `readFourParagraphCard` is layout 2 (rules 2, 3 and 6): the title from the `strong` of paragraph 1, the company from the `strong` of paragraph 2, the location from the whole text of the emphasis of paragraph 4 (so a `span` inside it is read), both salary fields null, and the deduplication key built by `fuzzyKey` from company, title and location as for layout 1.
+- Any other paragraph count is refused with `card N has M paragraphs, expected 3 or 4` (rule 5); the old wording was `expected 3`.
+- A four-paragraph card in another shape is refused with `card N does not match the four-paragraph layout: <detail>`. Three details are the ones DISTILL pinned: `no line break after the first paragraph` (checked on a direct `br` child, rule 2 and the drift the existing `extraParagraph` mutation makes), `text in the third paragraph's emphasis` (rule 4, so no salary position is guessed at) and `no emphasis in the fourth paragraph`.
+- Two further details cover shapes no test constructs, both required by rule 2's exact shape: `no emphasis in the third paragraph`, and `N lines in the fourth paragraph's emphasis, expected 1`. The second stops a second line in that emphasis being concatenated into the location, which is the silent wrong-field failure DR-0021 exists to prevent. Flagged for the human: neither wording is pinned by a test.
+
+### [REF] Files
+
+| File | Status | Note |
+|---|---|---|
+| `src/core/parse-wttj.mjs` | Modified | the two layout readers, the shared row builder, the refusal wording, and the header comment naming both layouts |
+| `tests/acceptance/job-alert-harvester/welcome-second-card-layout.test.mjs` | Modified | the 20 held tests enabled, one test or table at a time; no assertion, name or comment altered |
+
+No test, support module or fixture was weakened, deleted or rewritten, and no file outside these two was touched. The support module `support/wttj-second-layout.mjs` and every fixture are byte-identical to the DISTILL commit.
+
+### [REF] Counts and evidence
+
+`npx vitest run tests/acceptance/job-alert-harvester/welcome-second-card-layout.test.mjs`: 33 tests, 33 passed, 0 skipped. `npm test` (`vitest run`): 105 files, 1816 tests, 1816 passed, 0 failed, 0 skipped, 53 s, so the 1783 tests that existed before the slice all still pass. `npm run check:arch`: no dependency violations, 67 modules and 136 dependencies cruised. The architecture check is a separate script in this repository, not part of `npm test`.
+
+The 20 tests were enabled one at a time, each confirmed failing on its own assertion before the change that satisfies it. Three code steps did the work: the paragraph-count wording (2 table rows), the layout 2 read with rule 4's refusal (1 test plus 2 table rows), and the line-break and fourth-paragraph-emphasis checks (2 table rows). The other 13 passed the moment they were enabled, each on a check a previous step had already landed: the `extraParagraph` drift test, the key test, the one-job-seen-twice test, the mixed-layout test, the screen test, the six-row screen table, the rebuild row and the `fetch` test. All 20 were then confirmed to fail against the reader as it stood before the first commit of this slice (`git checkout 2e0c551^ -- src/core/parse-wttj.mjs`, 20 failed and 13 passed, reader restored), so none of the 13 passes by coincidence.
+
+One previously green guard went red mid-way and was restored by the next step: the `fetch` guard that expects an alert with a salary figure in the third paragraph's emphasis to stop the run. Reading layout 2 before rule 4's refusal existed made that card readable. It is green in every commit of this branch.
+
+No real Gmail, Sheets or credential access, no `.cache/` read: the `fetch` tests run the real subprocess over the Gmail loopback fake, and every digest is invented text inside the envelope of an invented fixture record.
