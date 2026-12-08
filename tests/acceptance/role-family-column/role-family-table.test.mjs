@@ -101,8 +101,8 @@ describe('the declared column lists describe one set (DESIGN Q1, scenario S9)', 
     expect(TAB_OWNERSHIP.Jobs.keyColumns).not.toContain(ROLE_FAMILY_COLUMN);
   });
 
-  it('Role Family sits immediately after Fit Reason in a new workbook header and in the harvester-owned list', () => {
-    expect(JOBS_COLUMNS[JOBS_COLUMNS.indexOf('Fit Reason') + 1]).toBe(ROLE_FAMILY_COLUMN);
+  it('Role Family sits immediately after Job in a new workbook header, and after Fit Reason in the harvester-owned list', () => {
+    expect(JOBS_COLUMNS[JOBS_COLUMNS.indexOf('Job') + 1]).toBe(ROLE_FAMILY_COLUMN);
     expect(HARVESTER_COLUMNS[HARVESTER_COLUMNS.indexOf('Fit Reason') + 1]).toBe(ROLE_FAMILY_COLUMN);
   });
 
