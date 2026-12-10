@@ -43,7 +43,7 @@ function onlyRowOf(record) {
 const identityOf = ({ Job, Company, 'Dedup Key': key, Location }) => ({ Job, Company, key, Location });
 
 describe('@driving_port a labelled sterling salary fills the annual columns (US-05, AC-1)', () => {
-  it.skip('@real-io shows 100000 and 150000 in the Jobs row of a card stating Salary: £100-150K', () => {
+  it('@real-io shows 100000 and 150000 in the Jobs row of a card stating Salary: £100-150K', () => {
     // Given a cached alert whose one card states Salary: £100-150K above its location
     const folder = aFolderHolding({ records: [aCardStating(labelled('£100-150K'))] });
 
@@ -59,7 +59,7 @@ describe('@driving_port a labelled sterling salary fills the annual columns (US-
     expect(Object.values(row).filter((cell) => typeof cell === 'string' && (cell.includes('Salary') || cell.includes('£')))).toEqual([]);
   }, SLOW);
 
-  it.skip('reads a labelled single figure, Salary: £118K, as 118000 in both annual cells', () => {
+  it('reads a labelled single figure, Salary: £118K, as 118000 in both annual cells', () => {
     // Given a card stating Salary: £118K
     // When the build model is derived from it
     const row = onlyRowOf(aCardStating(labelled('£118K')));
@@ -68,7 +68,7 @@ describe('@driving_port a labelled sterling salary fills the annual columns (US-
     expect(payOf(row)).toEqual(annual(118_000, 118_000));
   });
 
-  it.skip.each([
+  it.each([
     { figure: '£55-80K', min: 55_000, max: 80_000 },
     { figure: '£100-150K', min: 100_000, max: 150_000 },
     { figure: '£90-110K', min: 90_000, max: 110_000 },
@@ -81,7 +81,7 @@ describe('@driving_port a labelled sterling salary fills the annual columns (US-
     expect(payOf(row)).toEqual(annual(min, max));
   });
 
-  it.skip('@property any labelled sterling range of whole thousands fills the annual cells with its ends', () => {
+  it('@property any labelled sterling range of whole thousands fills the annual cells with its ends', () => {
     const thousands = fc.integer({ min: 1, max: 999 });
     const orderedPair = fc.tuple(thousands, thousands).map(([a, b]) => (a <= b ? [a, b] : [b, a]));
 
@@ -146,7 +146,7 @@ describe('@driving_port every other first line states no salary we read (US-05, 
 });
 
 describe('@driving_port the pay line is never the location and changes nothing else about the row (US-05, AC-3, AC-4)', () => {
-  it.skip('keeps Bristol, United Kingdom as the location, the same job, company and key as a card stating no salary, and puts no pay text in another cell', () => {
+  it('keeps Bristol, United Kingdom as the location, the same job, company and key as a card stating no salary, and puts no pay text in another cell', () => {
     // Given the same advert in a card stating Salary: £80-95K and in a card stating no salary at all
     const stated = onlyRowOf(aCardStating(labelled('£80-95K')));
     const silent = onlyRowOf(aCardStating(null));
