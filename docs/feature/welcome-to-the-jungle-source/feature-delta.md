@@ -1735,3 +1735,36 @@ Self-assessed, not run through a reviewer: ACCEPTABLE_WITH_DOCUMENTED_GAPS. Both
 - The human decides the four pinned points above, chiefly the case-sensitive and exact-label readings.
 - Consider whether a committed fixture should carry the labelled form, so the shape real mail actually sends is represented in `fixtures/wttj/` and not only in a support module.
 - Unverified until a real run: that this change fills the annual cells for the real digests the dogfood run read as blank, and whether any other real pay line shape remains unread.
+
+## Wave: DELIVER / [REF] Bugfix: salary label (slice 05 on real mail)
+
+Doc type: Reference. Scope: the DISTILL section above, "Bugfix: salary label (slice 05 on real mail)". Date: 2026-12-10. Branch `fix/wttj-salary-label`, committed, not pushed, no pull request. Paradigm functional: the one changed expression is in `src/core/parse-wttj.mjs`, which stays pure, with no class, no mutation and no `node:` builtin.
+
+### [REF] What changed
+
+`sterlingSalaryIn` reads the label real cards write before the figure it already read. The pattern `STERLING_THOUSANDS` becomes `/^(?:Salary: )?£(\d+)(?:-(\d+))?K$/`: the label is an optional, exact, case-sensitive prefix of the one line the reader already took as the pay line, and nothing else about the reader moved. Because the pattern stays anchored at both ends, the four pinned refusals hold by construction and not by a second check: `Pay: £80-90K` and `salary: £80-90K` do not match the literal prefix, `Salary: competitive` and any other text have no sterling figure after it, and `Salary: $120-150K` and `Salary: €70-90K` have no pound sign. A pay line the reader does not read still leaves a row with blank annual cells, as before, so no refusal is introduced. The two layout readers, the detail-line rule, the screen, the registry, the fetch loop and the scanner are untouched; layout 2 still states no salary at all.
+
+### [REF] Files
+
+| File | Status | Note |
+|---|---|---|
+| `src/core/parse-wttj.mjs` | Modified | the optional label in `STERLING_THOUSANDS`, and the doc comment of `sterlingSalaryIn` naming the labelled and bare forms |
+| `tests/acceptance/job-alert-harvester/welcome-salary-label.test.mjs` | Modified | the 7 held tests enabled; `.skip` removed and nothing else, so no assertion, name or comment changed |
+| `docs/feature/welcome-to-the-jungle-source/slices/slice-05-salary-where-stated.md` | Modified | the IN-scope line, which stated only the bare forms |
+| `docs/feature/welcome-to-the-jungle-source/feature-delta.md` | Modified | this section |
+
+No test was weakened, deleted or rewritten, no support module or fixture was touched, and no file outside these four changed. Commits: `a59a670` (the fix with its enabled tests) and the docs commit that carries this section.
+
+### [REF] Counts and evidence
+
+Before the change, `npx vitest run`: 106 files, 1832 tests, 1825 passed, 7 skipped, 43 s. After it: 106 files, 1832 tests, 1832 passed, 0 failed, 0 skipped, 44 s, so the 1825 tests that were green before are still green and the 7 held tests now pass. `npx vitest run tests/acceptance/job-alert-harvester/welcome-salary-label.test.mjs`: 16 tests, 16 passed, 0 skipped. `npm run check:arch`: no dependency violations, 67 modules and 136 dependencies cruised, before and after. The architecture check is a separate script in this repository, not part of `vitest run`.
+
+The 7 were enabled one at a time, each confirmed red on its own assertion about the annual cells before the change: the rebuild row, the single figure, the three rows of the digit-count table, the property (failing on its first case and shrinking to `[1,1]`, as DISTILL predicted) and the identity-and-location test. None failed on an import, a refusal or a setup error. One code step then satisfied all 7 at once, which is what DISTILL recorded as the one change needed, so no test of the seven was observed red against an intermediate state; after that step no further test could be red. The nine guards were green throughout and four of them are discriminating only now: they are what stops a looser pattern that reads any label, any case or any first line holding a pound figure.
+
+No Gmail, Sheets or credential access and no `.cache/` read: the one `@real-io` test runs the real `harvest --in <folder> --out <file>` rebuild over a temporary folder of invented records, and every digest is invented text whose one host is example.invalid.
+
+### [REF] Left for the human
+
+- Unverified here: that the real digests the dogfood run read as blank now fill their annual cells. That needs one real run over the cached mail, which this wave did not do and could not, having no access to it.
+- The DISTILL gaps stand unchanged: fractional and `M` figures, a pound sign written as a character reference, the raw salary text DDD-14 keeps having no field at any port, and a pay line stated on the second detail line.
+- Still open from DISTILL: whether a committed fixture should carry the labelled form, so the shape real mail sends is represented in `fixtures/wttj/` and not only in a support module.
