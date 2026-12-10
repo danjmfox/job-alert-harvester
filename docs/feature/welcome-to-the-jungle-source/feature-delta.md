@@ -1670,3 +1670,101 @@ The 20 tests were enabled one at a time, each confirmed failing on its own asser
 One previously green guard went red mid-way and was restored by the next step: the `fetch` guard that expects an alert with a salary figure in the third paragraph's emphasis to stop the run. Reading layout 2 before rule 4's refusal existed made that card readable. It is green in every commit of this branch.
 
 No real Gmail, Sheets or credential access, no `.cache/` read: the `fetch` tests run the real subprocess over the Gmail loopback fake, and every digest is invented text inside the envelope of an invented fixture record.
+
+## Wave: DISTILL / [REF] Bugfix: salary label (slice 05 on real mail)
+
+Doc type: Reference. Scope: slice 05 (US-05, a stated salary appears in the Sheet; DDD-14, sterling only; OQ-03, non-GBP salary left blank) as it meets real mail. Date: 2026-12-07. Branch `fix/wttj-salary-label`, cut from `main`, nothing committed and nothing pushed. The defect was found by dogfood on real mail and its cause was established before this wave: in a real digest a card that states a salary writes the pay line with a label, a colon and a space before the figure (`Salary: £100-150K`), and `sterlingSalaryIn` in `src/core/parse-wttj.mjs` matches only a line that starts with the pound sign (`/^£(\d+)(?:-(\d+))?K$/`), so every real sterling salary is read as blank. The committed fixtures of `fixtures/wttj/` state the bare `£NNN-NNNK` form, which real mail never sends, so no existing test could see it. Nothing under `src/` was written or edited, no existing test, support module or fixture was touched (`git status` shows two new files and nothing modified), and no Gmail fetch, update, credential, `.cache/` read or real host was involved: every digest is invented text inside the envelope of an invented record of `fixtures/wttj/`, and the one host is example.invalid. No text of a real message appears anywhere in the two files. Reconciliation passed, 0 contradictions: US-05's own Problem section already records the dollar form as `Salary: $NNN-NNNK`, so the label is in the authority and only the sterling fixtures were written without it; DDD-14 (sterling only) and OQ-03 (other currencies blank) stay in force, and DR-0027 (the card reader recognises a second layout) is untouched because layout 2 states no salary at all. Paradigm functional; Tier A only.
+
+### [REF] Scenario list with tags
+
+All in `tests/acceptance/job-alert-harvester/welcome-salary-label.test.mjs`: 16 tests, 7 RED, 9 green guards.
+
+| US-05 criterion | Tests | Tags | Status |
+|---|---|---|---|
+| AC-1 a labelled range reaches the Jobs row | the real `harvest --in <folder>` rebuild over a folder holding one card stating `Salary: £100-150K`: one row with the advert, 100000 and 150000 in the annual cells, and no cell holding `Salary` or a pound sign | `@driving_port`, `@real-io` | 1 RED |
+| AC-1 a labelled single figure | `Salary: £118K` fills both annual cells with 118000 and nothing else about pay | `@driving_port` | 1 RED |
+| AC-1 a labelled range of any digit counts | table of `Salary: £55-80K`, `Salary: £100-150K` and `Salary: £90-110K`, each read as its two ends | `@driving_port` | 3 RED |
+| AC-1 the law over every whole-thousand range | property over any ordered pair in 1 to 999: a labelled range fills the annual cells with its ends and the location is still read | `@driving_port`, `@property` | 1 RED |
+| AC-1 the bare form does not change | table of the unlabelled `£90-110K` and `£118K`, still read exactly as today | `@driving_port` | 2 green |
+| AC-2 a labelled figure in another currency | a labelled dollar range and a labelled euro range leave every pay cell blank and keep the row with its advert | `@driving_port`, `@error` | 2 green |
+| AC-2 every other first line | table of `Pay: £80-90K`, `salary: £80-90K`, `Salary: competitive` and a line of plain text with no figure: every pay cell blank, the row kept, the location still the last line | `@driving_port`, `@error` | 4 green |
+| AC-3, AC-4 the pay line is not the location and changes nothing else | the same advert stated with `Salary: £80-95K` and with no pay line gives the same Job, Company, Location and Dedup Key, the stated one fills the annual cells, and no cell holds the pay text | `@driving_port` | 1 RED |
+| AC-2 layout 2 still states no salary | a four-paragraph card of DR-0027 leaves every pay cell blank | `@driving_port` | 1 green |
+
+Counts by status: RED 7 (1 rebuild row, 1 single figure, 3 digit-count table rows, 1 property, 1 identity-and-location test), green 9 (2 bare-form guards, 2 other-currency guards, 4 pinned other-first-line guards, 1 layout 2 guard). Tests that are error, edge or property cases: 7 of 16. One property is added and it is the right mechanics: the labelled range is a broad law over every whole-thousand pair, while the label forms the reader must refuse are a closed finite set and stay as examples. The existing properties of `welcome-salary.test.mjs` quantify over the bare forms and stay green.
+
+### [REF] Driving ports, fixtures and support
+
+Ports, both already used by `welcome-salary.test.mjs`: the pure build model `harvest(messages)` for the figures and every guard, and the real `harvest --in <folder> --out <file>` rebuild through `rebuild()` for one Jobs row (example-only, Mandate 11). No new port, no `fetch`, no subprocess beyond that one rebuild, and the reader is never imported directly.
+
+Fixtures: no file was added under `fixtures/wttj/` and no fixture was edited, so the leak check (`wttj-fixture-leak-check.test.mjs`, one file per named alert) and `ALL_WELCOME_ALERTS` in `welcome-yield-per-source.test.mjs` are untouched. The labelled form is not committed as a fixture because the pay line is the only thing that varies: one invented advert plus a pay line covers all ten cases.
+
+New support, one file, `tests/acceptance/job-alert-harvester/support/wttj-salary-label.mjs`. It builds the three paragraphs of the existing layout for one invented advert, with an emphasis of `payLine` and the location, or of the location alone when no pay line is stated, and drops the card into the envelope through `aDigestOf` of `support/wttj-second-layout.mjs`, so no second envelope or markup template is introduced. It exports `PAY_ADVERT` (Harbour Lane Freight, `Delivery Director (Ports)`, tagline `Scheduling software for coastal ports`, location `Bristol, United Kingdom`), `SALARY_LABEL`, `labelled(figure)`, `payLineParagraphs` and `aCardStating(payLine)`. Its only host is example.invalid and its figures are invented; it adds no address, token or tracking value. `support/wttj-fixtures.mjs`, `support/wttj-second-layout.mjs`, `support/wttj-mutations.mjs` and every other support module were not touched.
+
+Each digest was checked against the unchanged reader before the tests were written: all ten scan cleanly and read to exactly one row, so no test can fail by a refusal, and the pinned set was checked to be satisfiable by one change to `sterlingSalaryIn` (an optional `Salary: ` prefix), under which all seven RED tests pass and all nine guards stay green.
+
+### [REF] Test status
+
+`npx vitest run tests/acceptance/job-alert-harvester/welcome-salary-label.test.mjs`: 16 tests, 7 failed, 9 passed, 0 skipped, 0.69 s. Full suite `npx vitest run`: 106 files, 1832 tests, 7 failed, 1825 passed, 0 skipped, 58 s, so all 1816 tests that existed before this wave still pass (1825 − 9 green of mine = 1816). `npm run check:arch`: no dependency violations, 67 modules and 136 dependencies cruised. Per file: `welcome-salary-label.test.mjs` 7 red and 9 green; `support/wttj-salary-label.mjs` is support with no test of its own.
+
+The 7 are RED, not BROKEN. Every one fails on its own assertion about the annual cells: `Min Salary (annual)` and `Max Salary (annual)` read null where the test expects the figures the card states, and the property fails on its first case and shrinks to `[1,1]`. No test fails on an import, a fixture, a setup error or an escaping refusal: the shared `onlyRowOf` helper asserts first that the digest reads cleanly and that it gives exactly one row, with a WHAT/WHY/HOW message, so a broken support module could never be mistaken for a result about salary. The 7 were committed held as `it.skip` (commit `a52d2bb`), so the suite stayed green until DELIVER enabled them. Budget: the 15 pure tests are 5 ms or less each (the property 5 ms over its 100 cases), and the one rebuild test is about 180 ms of subprocess work.
+
+### [REF] Pinned wording and decisions (flagged for the human)
+
+1. **The label is read case-sensitively.** `salary: £80-90K` states no salary we read. Real mail is template-generated, so the case is fixed, and the reader is strict elsewhere (DR-0027 refuses a shape rather than guess). The brief left this open and one green guard pins it. Say if a case-insensitive label is wanted instead.
+2. **Only the exact label `Salary: ` is read**, so `Pay: £80-90K` states no salary we read even though it carries a pound figure. The alternative, any label before a sterling figure, would read a line the project has never seen.
+3. **One space after the colon, as the text reads after whitespace is collapsed.** The reader already collapses runs of whitespace and trims each line, so `Salary:  £80K` in the markup arrives as `Salary: £80K`; a line with no space (`Salary:£80K`) is not pinned by any test and is not read.
+4. **The four other-first-line guards are green today for a weak reason** (nothing labelled is read at all) and become discriminating only once the label is read. They are then the only tests stopping a loose implementation that reads any label, any case, or any first line holding a pound figure.
+5. **A label with no figure (`Salary: competitive`) and any other first line give no salary and keep the row**, as `Salary above your minimum` does today. No refusal is introduced: a pay line the reader does not understand still leaves a row with a blank salary, which is AC-2.
+6. **The invented advert's location is `Bristol, United Kingdom`**, unlike the `Remote (within the UK)` every committed fixture carries, so a reader that took the location from anywhere but the last line could not pass by coincidence.
+
+### [REF] Self-completeness audit (nw-at-completeness-check)
+
+Self-assessed, not run through a reviewer: ACCEPTABLE_WITH_DOCUMENTED_GAPS. Both directions close for the four acceptance criteria of US-05 as the defect touches them, and every test traces to one of them. Gaps:
+- The real digest that revealed the defect is personal data and cannot be committed, so no test reads it. The pay line's shape is reproduced from the masked shapes the dogfood run reported (`Salary: £999-999K`, `Salary: £99-999K`, `Salary: £99-99K`). Unverified: that a real card writes nothing else between the label and the figure, and that no real card writes the label in another case.
+- Fractional and `M` figures (`Salary: £1.2M`, `£85.5K`) are unspecified by DISCUSS and untested here, as in release R1.
+- Whether real mail ever writes the pound sign as a character reference is still unknown (R1 gap (d)); such a digest refuses at the scanner, so this wave does not change it.
+- The raw salary text that DDD-14 says is kept on the row still has no field at any port (R1 gap (e), H-9), so a labelled line the reader does not read leaves no trace in the workbook.
+- A pay line stated on the second of two detail lines, or two pay lines in one emphasis, is not covered: the existing detail-line rule allows one or two lines only and reads the last as the location.
+- Performance is not re-measured; the existing reparse-budget test covers it.
+
+### [REF] Left for DELIVER and the human
+
+- Make the 7 RED tests pass by changing `sterlingSalaryIn` in `src/core/parse-wttj.mjs` and nothing else: accept an optional exact `Salary: ` prefix before the existing sterling pattern. The two layout readers, the screen, the registry, the fetch loop and the scanner do not change.
+- No existing test, support module or fixture needs editing, and none may change: the bare-form behaviour is pinned by two new guards here and by the existing tests and properties of `welcome-salary.test.mjs`.
+- The human decides the four pinned points above, chiefly the case-sensitive and exact-label readings.
+- Consider whether a committed fixture should carry the labelled form, so the shape real mail actually sends is represented in `fixtures/wttj/` and not only in a support module.
+- Unverified until a real run: that this change fills the annual cells for the real digests the dogfood run read as blank, and whether any other real pay line shape remains unread.
+
+## Wave: DELIVER / [REF] Bugfix: salary label (slice 05 on real mail)
+
+Doc type: Reference. Scope: the DISTILL section above, "Bugfix: salary label (slice 05 on real mail)". Date: 2026-12-10. Branch `fix/wttj-salary-label`, committed, not pushed, no pull request. Paradigm functional: the one changed expression is in `src/core/parse-wttj.mjs`, which stays pure, with no class, no mutation and no `node:` builtin.
+
+### [REF] What changed
+
+`sterlingSalaryIn` reads the label real cards write before the figure it already read. The pattern `STERLING_THOUSANDS` becomes `/^(?:Salary: )?£(\d+)(?:-(\d+))?K$/`: the label is an optional, exact, case-sensitive prefix of the one line the reader already took as the pay line, and nothing else about the reader moved. Because the pattern stays anchored at both ends, the four pinned refusals hold by construction and not by a second check: `Pay: £80-90K` and `salary: £80-90K` do not match the literal prefix, `Salary: competitive` and any other text have no sterling figure after it, and `Salary: $120-150K` and `Salary: €70-90K` have no pound sign. A pay line the reader does not read still leaves a row with blank annual cells, as before, so no refusal is introduced. The two layout readers, the detail-line rule, the screen, the registry, the fetch loop and the scanner are untouched; layout 2 still states no salary at all.
+
+### [REF] Files
+
+| File | Status | Note |
+|---|---|---|
+| `src/core/parse-wttj.mjs` | Modified | the optional label in `STERLING_THOUSANDS`, and the doc comment of `sterlingSalaryIn` naming the labelled and bare forms |
+| `tests/acceptance/job-alert-harvester/welcome-salary-label.test.mjs` | Modified | the 7 held tests enabled; `.skip` removed and nothing else, so no assertion, name or comment changed |
+| `docs/feature/welcome-to-the-jungle-source/slices/slice-05-salary-where-stated.md` | Modified | the IN-scope line, which stated only the bare forms |
+| `docs/feature/welcome-to-the-jungle-source/feature-delta.md` | Modified | this section |
+
+No test was weakened, deleted or rewritten, no support module or fixture was touched, and no file outside these four changed. Commits: `a59a670` (the fix with its enabled tests) and the docs commit that carries this section.
+
+### [REF] Counts and evidence
+
+Before the change, `npx vitest run`: 106 files, 1832 tests, 1825 passed, 7 skipped, 43 s. After it: 106 files, 1832 tests, 1832 passed, 0 failed, 0 skipped, 44 s, so the 1825 tests that were green before are still green and the 7 held tests now pass. `npx vitest run tests/acceptance/job-alert-harvester/welcome-salary-label.test.mjs`: 16 tests, 16 passed, 0 skipped. `npm run check:arch`: no dependency violations, 67 modules and 136 dependencies cruised, before and after. The architecture check is a separate script in this repository, not part of `vitest run`.
+
+The 7 were enabled one at a time, each confirmed red on its own assertion about the annual cells before the change: the rebuild row, the single figure, the three rows of the digit-count table, the property (failing on its first case and shrinking to `[1,1]`, as DISTILL predicted) and the identity-and-location test. None failed on an import, a refusal or a setup error. One code step then satisfied all 7 at once, which is what DISTILL recorded as the one change needed, so no test of the seven was observed red against an intermediate state; after that step no further test could be red. The nine guards were green throughout and four of them are discriminating only now: they are what stops a looser pattern that reads any label, any case or any first line holding a pound figure.
+
+No Gmail, Sheets or credential access and no `.cache/` read: the one `@real-io` test runs the real `harvest --in <folder> --out <file>` rebuild over a temporary folder of invented records, and every digest is invented text whose one host is example.invalid.
+
+### [REF] Left for the human
+
+- Unverified here: that the real digests the dogfood run read as blank now fill their annual cells. That needs one real run over the cached mail, which this wave did not do and could not, having no access to it.
+- The DISTILL gaps stand unchanged: fractional and `M` figures, a pound sign written as a character reference, the raw salary text DDD-14 keeps having no field at any port, and a pay line stated on the second detail line.
+- Still open from DISTILL: whether a committed fixture should carry the labelled form, so the shape real mail sends is represented in `fixtures/wttj/` and not only in a support module.
