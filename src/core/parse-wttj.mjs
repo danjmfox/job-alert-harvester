@@ -10,7 +10,7 @@ import { refuseMessage } from './sources/refusal.mjs';
 
 const CARD_TABLE_CLASS = 'es-content-body';
 const WHITESPACE_RUN = /\s+/g;
-const STERLING_THOUSANDS = /^£(\d+)(?:-(\d+))?K$/;
+const STERLING_THOUSANDS = /^(?:Salary: )?£(\d+)(?:-(\d+))?K$/;
 
 const elementsIn = (node) => (typeof node === 'string' ? [] : node.children.filter((child) => typeof child !== 'string'));
 const descendantsIn = (node) => elementsIn(node).flatMap((child) => [child, ...descendantsIn(child)]);
@@ -30,7 +30,7 @@ const linesOf = (element) =>
     .reduce((lines, child) => (child.tag === 'br' ? [...lines, ''] : [...lines.slice(0, -1), lines.at(-1) + textOf(child)]), [''])
     .map(tidy);
 
-/** A sterling salary line, £NNNK or £NNN-NNNK, as annual pounds; any other line states no figure we read. */
+/** A sterling salary line, £NNNK or £NNN-NNNK under the exact case-sensitive label `Salary: ` or bare, as annual pounds; any other line states no figure we read. */
 const sterlingSalaryIn = (line) => {
   const match = STERLING_THOUSANDS.exec(line ?? '');
   if (!match) return { min: null, max: null };
