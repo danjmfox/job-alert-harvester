@@ -204,8 +204,7 @@ describe('@driving_port harvest ingest refuses out-of-contract input (DR-0003)',
 
     // Then ingest refuses naming the message, and no coverage is claimed for the day
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain('ingest.message-quarantined');
-    expect(result.stderr).toContain('short1');
+    expect(result.stderr).toContain('ingest.message-quarantined: short1 (slim.body-too-short)');
     expect(result.stdout).not.toContain('coverage committed');
     const after = snapshot(workspace);
     assertStateDelta(before, after, {
