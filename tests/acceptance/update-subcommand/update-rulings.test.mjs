@@ -21,6 +21,7 @@ import {
   WEEK_FILES_UNIVERSE,
   WELCOME_BASELINE_FROM,
   YESTERDAY,
+  aDigestOn,
   anAlertOn,
   anOperatorsWeek,
   aLockHeldBy,
@@ -56,13 +57,14 @@ const grew = (what) => ({ description: what, holds: (before, after) => after > b
 const allUnchanged = (names) => Object.fromEntries(names.map((name) => [name, unchanged()]));
 const cacheDirectoryOf = (week) => join(week.workspace, '.cache');
 
-/** The operator has never fetched for linkedin: alerts wait in the mailbox for the 8th and yesterday, and the cache holds nothing. */
+/** The operator has never fetched: alerts wait for the 8th and yesterday, Welcome digests wait for the same days, and the cache holds nothing. */
 const aWeekWithNoFetchedDays = (covered, welcomeCovered) =>
   anOperatorsWeek({
     workspace: aScratchWorkspace(),
     waiting: [anAlertOn('2026-09-08', { first: 1 }), anAlertOn(YESTERDAY, { first: 2 })],
     covered,
     welcomeCovered,
+    welcomeWaiting: [aDigestOn('2026-09-08', { id: 'd16e5700000000e1' }), aDigestOn(YESTERDAY, { id: 'd16e5700000000e2' })],
     sheet: 'headers-only',
   });
 
@@ -82,32 +84,34 @@ const observeWhatAFailureMustNotChange = (week) => ({
 const FAILURE_UNIVERSE = Object.freeze(['workspace.files', 'ledger.isDirectory', 'gmail.requestCount', 'sheets.requestCount']);
 
 describe('@driving_adapter harvest update --from rescues an operator who has fetched nothing yet', () => {
-  for (const [label, covered, welcomeCovered, runs] of [
-    ['an empty ledger', [], [{ from: WELCOME_BASELINE_FROM, to: YESTERDAY }], it],
-    // Held back while update is becoming multi-source: with no ledger file at all the other source has no baseline either, so
-    // the same `--from` run would fetch and count its days too, and no one summary line holds under both codebases.
-    ['no ledger at all', null, null, it.skip],
+  // `days` is every settled day the fetches covered, summed over the sources: three for linkedin alone when the new source is
+  // already covered to yesterday, six when neither source has a ledger and the same `--from` seeds them both (US-04, DDD-12).
+  for (const [label, covered, welcomeCovered, days, runs] of [
+    ['an empty ledger', [], [{ from: WELCOME_BASELINE_FROM, to: YESTERDAY }], 3, it],
+    // Held back until update fetches every source: today the run plans linkedin alone, so the other source is neither seeded from
+    // `--from` nor counted in the closing line.
+    ['no ledger at all', null, null, 6, it.skip],
   ]) {
-    runs(`@error update --from ${FIRST_DAY} on ${label} is not refused: it fetches from that day, builds and closes with three days`, async () => {
-      // Given alerts wait for the 8th and yesterday, and the coverage ledger is ${label}
+    runs(`@error update --from ${FIRST_DAY} on ${label} is not refused: it fetches every source from that day, builds and closes with ${days} days`, async () => {
+      // Given alerts and digests wait for the 8th and yesterday, and the coverage ledger is ${label}
       const week = aWeekWithNoFetchedDays(covered, welcomeCovered);
       const before = observeWeek(week);
       // When the operator runs update --from 7 September
       const result = await operatorRunsUpdate(week, '--from', FIRST_DAY);
-      // Then it is not refused for want of a baseline, and closes with the summary for the three days fetched
+      // Then it is not refused for want of a baseline, and closes with the summary for every day fetched across the sources
       expect(result.status, result.stderr).toBe(0);
       expect(result.stderr).not.toContain(UpdateRefusal.NO_BASELINE);
       expect(includesLine(result.stdout, BUILD_MERGED_LINE)).toBe(true);
-      expect(lastLineOf(result.stdout)).toBe(summaryLineFor(3));
+      expect(lastLineOf(result.stdout)).toBe(summaryLineFor(days));
       // And Gmail was asked for the 7th, 8th and 9th in order, and they are now cached and covered, with the adverts in the Sheet
       expect(daysGmailWasAskedFor(week)).toEqual([FIRST_DAY, '2026-09-08', YESTERDAY]);
       expect(coveredDays(week)).toEqual([`${FIRST_DAY}..${YESTERDAY}`]);
       assertStateDelta(before, observeWeek(week), {
         universe: ['cache.messageIds', 'ledger.coverage', 'sheet.jobKeys'],
         expected: {
-          'cache.messageIds': { description: 'the two waiting alerts cached', holds: (b, a) => a.length === b.length + 2 && week.waitingIds.every((id) => a.includes(id)) },
+          'cache.messageIds': { description: 'the two waiting alerts cached', holds: (b, a) => a.length >= b.length + 2 && week.waitingIds.every((id) => a.includes(id)) },
           'ledger.coverage': coveringFor(Source.LINKEDIN, `${FIRST_DAY}..${YESTERDAY}`),
-          'sheet.jobKeys': { description: 'the waiting adverts appended', holds: (b, a) => a.length === b.length + week.waitingAdvertKeys.length && week.waitingAdvertKeys.every((key) => a.includes(key)) },
+          'sheet.jobKeys': { description: 'the waiting adverts appended', holds: (b, a) => a.length >= b.length + week.waitingAdvertKeys.length && week.waitingAdvertKeys.every((key) => a.includes(key)) },
         },
       });
     }, SLOW);
