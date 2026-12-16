@@ -86,11 +86,11 @@ describe('@driving_adapter build creates a new workbook that carries Role Family
     expect(Object.fromEntries(contested.map(({ title, key }) => [title, run.observed['jobs.roleFamilyByKey'][key]]))).toEqual(Object.fromEntries(contested.map(({ title, golden }) => [title, golden.family])));
   });
 
-  it('@golden the header carries Role Family immediately after Fit Reason, and every row has its family', async () => {
+  it('@golden the header carries Role Family immediately after Job, and every row has its family', async () => {
     const run = await theGoldenBuild(GOLDEN_TITLES);
     expect(run.result.status, run.result.stderr).toBe(0);
     expect(run.observed['jobs.header']).toEqual(JOBS_COLUMNS);
-    expect(run.observed['jobs.header'][run.observed['jobs.header'].indexOf('Fit Reason') + 1]).toBe(ROLE_FAMILY_COLUMN);
+    expect(run.observed['jobs.header'][run.observed['jobs.header'].indexOf('Job') + 1]).toBe(ROLE_FAMILY_COLUMN);
     expect(Object.values(run.observed['jobs.roleFamilyByKey'])).toHaveLength(GOLDEN_TITLES.length);
     expect(Object.values(run.observed['jobs.roleFamilyByKey']).every((family) => CLOSED_FAMILY_SET.includes(family))).toBe(true);
   });
