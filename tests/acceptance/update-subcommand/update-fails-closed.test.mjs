@@ -11,7 +11,6 @@ import { aSheetsCredentialHome } from '../sheets-api-target/support/sheets-domai
 import {
   BUILD_MERGED_LINE,
   KEEPS_THE_FETCH,
-  NOTHING_NEW_LINE,
   CredentialRefusal,
   Role,
   RUN_AGAIN,
@@ -19,6 +18,7 @@ import {
   SUMMARY_LINE,
   SheetsRefusal,
   RetryRefusal,
+  Source,
   TokenRefusal,
   Search,
   WEEK_UNIVERSE,
@@ -27,11 +27,13 @@ import {
   anAlertOn,
   anOperatorsWeek,
   coveredDays,
+  coveringFor,
   daysGmailWasAskedFor,
   gmailListingFailsFrom,
   includesLine,
   indexOfLineMatching,
   lastLineOf,
+  nothingNewFor,
   observeWeek,
   operatorRunsUpdate,
   sheetRejectsTheDataBatch,
@@ -136,7 +138,7 @@ describe('@driving_adapter harvest update stops at the stage that failed and say
       expected: {
         ...allUnchanged(WEEK_UNIVERSE),
         'cache.messageIds': { description: 'only the 7th was added', holds: (b, a) => a.length === b.length + 1 && a.includes(seventh) && !a.includes(eighth) && !a.includes(ninth) },
-        'ledger.coverage': { description: 'covered through the 7th', holds: (_b, a) => JSON.stringify(a.map(({ from, to }) => `${from}..${to}`)) === JSON.stringify(['2026-09-05..2026-09-07']) },
+        'ledger.coverage': coveringFor(Source.LINKEDIN, '2026-09-05..2026-09-07'),
         'gmail.requestCount': grew('Gmail was asked'),
       },
     });
@@ -173,7 +175,7 @@ describe('@driving_adapter harvest update stops at the stage that failed and say
       universe: ['cache.messageIds', 'ledger.coverage', 'sheet.jobKeys'],
       expected: {
         'cache.messageIds': { description: 'yesterday\'s alert cached', holds: (b, a) => a.length === b.length + 1 && week.waitingIds.every((id) => a.includes(id)) },
-        'ledger.coverage': { description: 'covered through yesterday', holds: (_b, a) => JSON.stringify(a.map(({ from, to }) => `${from}..${to}`)) === JSON.stringify([`2026-09-07..${YESTERDAY}`]) },
+        'ledger.coverage': coveringFor(Source.LINKEDIN, `2026-09-07..${YESTERDAY}`),
         'sheet.jobKeys': unchanged(),
       },
     });
@@ -192,8 +194,8 @@ describe('@driving_adapter harvest update stops at the stage that failed and say
     const healed = await operatorRunsUpdate(week);
     // Then update has nothing new from Gmail, asks it nothing, builds, and closes with zero days
     expect(healed.status, healed.stderr).toBe(0);
-    expect(indexOfLineMatching(healed.stdout, NOTHING_NEW_LINE)).toBeGreaterThanOrEqual(0);
-    expect(indexOfLineMatching(healed.stdout, NOTHING_NEW_LINE)).toBeLessThan(indexOfLineMatching(healed.stdout, BUILD_MERGED_LINE));
+    expect(indexOfLineMatching(healed.stdout, nothingNewFor(Source.LINKEDIN))).toBeGreaterThanOrEqual(0);
+    expect(indexOfLineMatching(healed.stdout, nothingNewFor(Source.LINKEDIN))).toBeLessThan(indexOfLineMatching(healed.stdout, BUILD_MERGED_LINE));
     expect(lastLineOf(healed.stdout)).toBe(summaryLineFor(0));
     expect(week.gmail.requests).toHaveLength(gmailRequestsAfterTheFailure);
     // And the Sheet now holds yesterday's adverts, which no new mail was needed to deliver
