@@ -256,6 +256,7 @@ External Integrations Requiring Contract Tests:
 | DR-0025 | A source may narrow its Gmail query by subject | accepted |
 | DR-0026 | The scanner closes an open tbody when its table closes | accepted |
 | DR-0027 | The card reader recognises a second layout for a followed company alert | accepted |
+| DR-0028 | `harvest update` plans every registered source before it fetches any | proposed (release R3; nothing built) |
 
 ### 12. gmail-api-source (added 2026-09-29; shipped)
 
@@ -510,7 +511,7 @@ External integration annotation for platform-architect: no new integration. `lau
 
 ### 18. welcome-to-the-jungle-source (added 2026-10-26)
 
-**Status: DESIGN accepted 2026-10-27, nothing built.** The five records below are accepted; the slices that implement them have not started. Detail: `docs/feature/welcome-to-the-jungle-source/feature-delta.md` (DESIGN sections) and `design/upstream-changes.md`. Decision records, all status `accepted`: `docs/decisions/DR-0019-html-only-message-is-read-from-its-html-part.md`, `DR-0020-cache-keeps-raw-html-and-build-reparses.md`, `DR-0021-html-in-core-is-read-by-a-small-scanner.md`, `DR-0022-coverage-commit-claims-only-its-own-cached-days.md`, `DR-0023-build-routes-every-message-through-the-registry.md`.
+**Status: DESIGN accepted 2026-10-27, nothing built.** The five records below are accepted; the slices that implement them have not started. Detail: `docs/feature/welcome-to-the-jungle-source/feature-delta.md` (DESIGN sections) and `design/upstream-changes.md`. Decision records, all status `accepted`: `docs/decisions/DR-0019-html-only-message-is-read-from-its-html-part.md`, `DR-0020-cache-keeps-raw-html-and-build-reparses.md`, `DR-0021-html-in-core-is-read-by-a-small-scanner.md`, `DR-0022-coverage-commit-claims-only-its-own-cached-days.md`, `DR-0023-build-routes-every-message-through-the-registry.md`. A sixth record is proposed and not yet accepted: `docs/decisions/DR-0028-update-plans-every-registered-source-before-fetching-any.md`, which refines DR-0016 (update owns the sequence) for release R3. Nothing in it is built: `update` still fetches LinkedIn alone (`src/cli/harvest.mjs:556`), and section 16's single-source description stays true until R3 ships.
 
 This section assumes the reader knows the source registry (DR-0006), that `fetch` caches mail and commits covered days per source (DR-0002), and that `build` derives every row from the whole cache (DR-0009).
 
