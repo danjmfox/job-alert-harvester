@@ -77,6 +77,10 @@ const CACHE_ROOT = '.cache/messages';
 const RECEIPTS_DIR = '.cache/receipts';
 const UPDATE_LOCK_PATH = '.cache/update.lock';
 
+const IngestRefusal = Object.freeze({
+  QUARANTINED: 'ingest.message-quarantined',
+});
+
 function parseWindow(raw) {
   const [from, to] = String(raw ?? '').split('..');
   if (!from || !to) {
@@ -108,9 +112,12 @@ function runIngest(options) {
   const alreadyCached = new Set(messageReader.ids());
   const newEntries = entries.filter((entry) => !alreadyCached.has(entry.id));
 
+  const setAside = [];
+
   for (const entry of newEntries) {
     const { record, quarantine } = slim(spillSource.read(entry.id));
     if (quarantine) {
+      setAside.push(quarantine);
       console.error(`harvest ingest: quarantined ${quarantine.id} (${quarantine.reason})`);
       continue;
     }
@@ -118,6 +125,8 @@ function runIngest(options) {
   }
 
   if (complete) {
+    // A set-aside message leaves its window uncovered; the healthy ones stay cached, so a retry reads only what is missing.
+    if (setAside.length > 0) refuse(IngestRefusal.QUARANTINED, setAside.map(({ id, reason }) => `${id} (${reason})`).join(', '));
     ledgerStore.commit({
       source: DEFAULT_SOURCE,
       from: window.from,

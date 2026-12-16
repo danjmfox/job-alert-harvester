@@ -184,4 +184,32 @@ describe('@driving_port harvest ingest refuses out-of-contract input (DR-0003)',
     const after = snapshot(workspace);
     assertStateDelta(before, after, { universe: Object.keys(before) });
   });
+
+  it('@error --complete refuses when a message is quarantined: the healthy one is cached, the window stays uncovered (DR-0022 rule 2)', () => {
+    // Given a window with one healthy digest and one too short to pass the LinkedIn screen
+    const workspace = aWorkspace();
+    const spillDir = join(workspace, 'spill');
+    writeJson(join(spillDir, aSpillFileName()), aSpillPayload({ id: 'healthy1', date: '2026-07-10T08:00:00Z' }));
+    writeJson(join(spillDir, 'mcp-fixture-get_message-9999999999999.txt'), {
+      ...aSpillPayload({ id: 'short1', date: '2026-07-10T09:00:00Z' }),
+      plaintextBody: 'too short',
+    });
+    const before = snapshot(workspace);
+
+    // When the operator ingests, declaring the window exhausted
+    const result = runHarvest(
+      ['ingest', '--raw', spillDir, '--window', '2026-07-10..2026-07-10', '--expect', '2', '--complete'],
+      { cwd: workspace },
+    );
+
+    // Then ingest refuses naming the message, and no coverage is claimed for the day
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('ingest.message-quarantined: short1 (slim.body-too-short)');
+    expect(result.stdout).not.toContain('coverage committed');
+    const after = snapshot(workspace);
+    assertStateDelta(before, after, {
+      universe: Object.keys(before),
+      expected: { 'cache.messageIds': grownBy(1), 'ledger.coverage': unchanged() },
+    });
+  });
 });

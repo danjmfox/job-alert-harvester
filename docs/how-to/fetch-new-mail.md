@@ -63,7 +63,7 @@ After a fetch, `harvest update` runs fetch then build in one command: see [Run u
 
 **Clamping.** The CLI moves `--to` back to yesterday (UTC) so a day still receiving mail is never marked covered. If `--from` is later than yesterday it prints `harvest fetch: nothing settled to fetch` and exits with status 0.
 
-**Coverage rule.** A day is committed only after every message Gmail listed for it is cached or quarantined. A quarantined message is logged but not cached, and its day is still committed, so a later fetch does not retry it. A body shorter than 1024 characters, or with no `/jobs/view/` link, is quarantined.
+**Coverage rule.** A day is committed only after every message listed for it is cached. A quarantined message is logged and not cached, so its day stays uncovered: `fetch` stops with `fetch.message-quarantined` and `ingest --complete` with `ingest.message-quarantined`. A LinkedIn body shorter than 1024 characters, or with no `/jobs/view/` link, is quarantined. See DR-0022 (coverage commit needs cached messages).
 
 **Why an agent path exists.** The agent only moves file paths and never reads message content. See DR-0003 (agent couriers paths only).
 
