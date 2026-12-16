@@ -15,6 +15,9 @@ changelog:
   - date: 2026-10-27
     version: 1.1.0
     note: Rule 1 implemented by commit caf1018 on branch fix/ledger-merge-ignores-source (regression tests included); rules 2 and 3 are not yet implemented.
+  - date: 2026-12-16
+    version: 1.2.0
+    note: Rule 2 extended to `ingest --complete`, the ledger's other writer, which refuses with `ingest.message-quarantined`. Rules 2 and 3 were implemented for `fetch` by slices 03a and 03b.
 ---
 
 # A coverage commit claims only its own source's days, and only days whose messages are all cached

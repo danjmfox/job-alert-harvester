@@ -81,10 +81,10 @@ A named refusal prints on stderr as `<code>: <detail>`, or as `<code>` alone.
 | Defaults | Source is always `linkedin`; there is no `--source`. |
 | Required combinations | `--raw`, `--window`, `--expect`. Otherwise a plain error such as `harvest ingest: --expect <n> is required`. |
 | Reads | The matching files in `--raw`; ids already under `.cache/messages/`; `.cache/coverage.json`. |
-| Writes | `.cache/messages/<YYYY-MM>/<id>.json` for each new, non-quarantined message. With `--complete`, `.cache/coverage.json`, recording the message count. |
+| Writes | `.cache/messages/<YYYY-MM>/<id>.json` for each new, non-quarantined message. With `--complete` and no quarantined message, `.cache/coverage.json`, recording the message count. |
 | Network | None. |
 | Stdout | `harvest ingest: cached <n> message(s), skipped <d> duplicate(s)`, followed by `, coverage committed for <a>..<b>` with `--complete`. |
-| Stderr | `harvest ingest: quarantined <id> (<reason>)` per quarantined message. Refusals. |
+| Stderr | `harvest ingest: quarantined <id> (<reason>)` per quarantined message. Refusals, including `ingest.message-quarantined` when `--complete` is given and a message is quarantined. |
 | Exit codes | 0, 1. |
 | Notes | Probes the ledger, the cache and the spill directory before any write. |
 

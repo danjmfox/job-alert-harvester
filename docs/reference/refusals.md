@@ -211,6 +211,12 @@ These are raised before any command does any work, so a refused command has read
 | `fetch.message-not-cached` | After reading, a listed message was neither cached nor quarantined. The detail lists the ids. | A cache fault. | Run `fetch` again; report it if it repeats. |
 | `fetch.window-did-not-advance` | A committed day did not advance coverage, which would loop forever. | A ledger fault. | Report it. |
 
+## Ingest (agent path): `ingest.*`
+
+| Code | Meaning | Usual cause | What to do |
+|---|---|---|---|
+| `ingest.message-quarantined` | `--complete` was given and at least one message was set aside by the LinkedIn screen. The detail names each id and reason. Healthy messages are cached; no coverage is committed. | A truncated body, or a digest with no advert link. | Read the reason. If the message was truncated, fetch and stage it again, then run `ingest` again. |
+
 ## Spill (agent path): `spill.*`
 
 Raised by `ingest`. Nothing is ingested when one is raised.
