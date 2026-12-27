@@ -44,8 +44,17 @@ const intervalsOrNull = (readLedger) => {
   }
 };
 
-const planFor = ({ facts, options, readLedger, source, now }) => {
-  const baseline = { intervals: intervalsOrNull(readLedger), source, nowIso: now() };
+/** What `status` read: the intervals, or the code of the ledger it could not read (DR-0028 rule 8 keeps the two apart). */
+const ledgerRead = (readLedger) => {
+  try {
+    return { intervals: readLedger(), unreadable: null };
+  } catch (error) {
+    return { intervals: null, unreadable: error?.code ?? String(error?.message ?? error) };
+  }
+};
+
+const planFor = ({ facts, options, readLedger, sources, now }) => {
+  const baseline = { intervals: intervalsOrNull(readLedger), sources, nowIso: now() };
   const plan = planInstall({ ...facts, baseline }, options);
   if (plan.refusal !== undefined) refuse(plan.refusal, plan.detail);
   return plan;
@@ -72,8 +81,8 @@ const loadJob = ({ domain, job, reader, controller }, print) => {
  *        `readLedger` throws when the ledger cannot be read, which counts as no baseline; `warn` writes a stderr line;
  *        `launchctl` is handed in only for `--load`, so a plain install cannot call it; it is used after the files are written
  */
-export function runInstall({ facts, options, readLedger, source, now, writer, print, warn, launchctl }) {
-  const plan = planFor({ facts, options, readLedger, source, now });
+export function runInstall({ facts, options, readLedger, sources, now, writer, print, warn, launchctl }) {
+  const plan = planFor({ facts, options, readLedger, sources, now });
   warningLines(plan, PREFIX).forEach(warn);
   if (!changesNothing(plan)) {
     writer.probe(plan.directories);
@@ -90,8 +99,8 @@ export function runInstall({ facts, options, readLedger, source, now, writer, pr
  * cannot write or call. It prints the plan, then the exact text a real install writes.
  * @param {{ facts: object, options: { at?: string }, print: (line: string) => void }} capabilities
  */
-export function runInstallPreview({ facts, options, readLedger, source, now, print, warn }) {
-  const plan = planFor({ facts, options, readLedger, source, now });
+export function runInstallPreview({ facts, options, readLedger, sources, now, print, warn }) {
+  const plan = planFor({ facts, options, readLedger, sources, now });
   warningLines(plan, PREVIEW_PREFIX).forEach(warn);
   [...planLines(plan, facts.root, PREVIEW_PREFIX), nextLine(plan, PREVIEW_PREFIX), ...textLines(plan, PREVIEW_PREFIX)].forEach(print);
 }
@@ -101,11 +110,12 @@ const logOf = (reader, path) => {
   return text === null ? null : { text, modified: reader.modifiedTime(path) };
 };
 
-const statusFactsOf = ({ root, home, nodePath }, reader) => {
+const statusFactsOf = ({ root, home, nodePath }, reader, baseline) => {
   const paths = pathsFor(root, home);
   return {
     root,
     home,
+    baseline,
     existing: { plist: reader.readText(paths.plist), wrapper: reader.readText(paths.wrapper) },
     nodePath,
     nodePresent: reader.isExecutable(nodePath),
@@ -117,8 +127,9 @@ const statusFactsOf = ({ root, home, nodePath }, reader) => {
  * `harvest status`: handed facts, the file reader and the launchctl reader only, with no writer and no controller, so it cannot write or control.
  * @param {{ facts: object, reader: { readText, modifiedTime, isExecutable }, launchctl: { reader: { printJob: () => object } }, print: (line: string) => void, warn: (line: string) => void }} capabilities
  */
-export function runStatus({ facts, reader, launchctl, print, warn }) {
-  const report = reportStatus(statusFactsOf(facts, reader), launchctl.reader.printJob());
+export function runStatus({ facts, reader, readLedger, sources, now, launchctl, print, warn }) {
+  const baseline = { ...ledgerRead(readLedger), sources, nowIso: now() };
+  const report = reportStatus(statusFactsOf(facts, reader, baseline), launchctl.reader.printJob());
   if (report.refusal !== undefined) {
     report.raw.forEach(warn);
     refuse(report.refusal, report.detail);

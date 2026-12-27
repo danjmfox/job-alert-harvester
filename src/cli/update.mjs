@@ -1,8 +1,18 @@
-// Orchestration of `harvest update` (DR-0016): plan, fetch, decide, build, summarise. Stages and clock arrive as arguments.
+// Orchestration of `harvest update` (DR-0016, DR-0028): plan every registered source, fetch each in registry order,
+// decide, build once, summarise. Stages and clock arrive as arguments.
 import { LockRefusal } from '../adapters/run-lock.mjs';
-import { Next, UpdateRefusal, decideAfterFetch, dryRunLine, newsAboutFetch, planFailedLine, planUpdateRange, previewUpdateRange, summariseUpdate } from '../core/update-plan.mjs';
+import {
+  Next,
+  UpdateRefusal,
+  decideAfterFetch,
+  dryRunLine,
+  newsAboutFetch,
+  planEverySource,
+  planFailedLine,
+  previewEverySource,
+  summariseUpdate,
+} from '../core/update-plan.mjs';
 
-const NO_BASELINE_GUIDANCE = 'no fetched days to start from; run harvest fetch --from <day> first';
 const ALREADY_RUNNING_GUIDANCE = 'another update holds .cache/update.lock; wait for it to finish';
 const LOCK_STAGE = 'lock';
 
@@ -22,17 +32,7 @@ const attempt = async (stage, argument) => {
   }
 };
 
-const orRefuse = (plan) => (plan.refusal === undefined ? plan : refuse(plan.refusal, plan.refusal === UpdateRefusal.NO_BASELINE ? NO_BASELINE_GUIDANCE : undefined));
-
-const planOrRefuse = (ledgerIntervals, source, nowIso, fromOverride) => orRefuse(planUpdateRange(ledgerIntervals, source, nowIso, fromOverride));
-
-// The ledger is the fetch's coverage record: failing to read it is the fetch stage's failure.
-const fetchOutcome = async ({ readLedger, options, source, now, fetchStage }) => {
-  const ledger = await attempt(() => ({ intervals: readLedger() }));
-  if (!ledger.ok) return ledger;
-  const { from, to } = planOrRefuse(ledger.intervals, source, now(), options.from);
-  return attempt(fetchStage, { source, from, to });
-};
+const orRefuse = (plan) => (plan.refusal === undefined ? plan : refuse(plan.refusal, plan.detail));
 
 const takeLock = (lock) => {
   try {
@@ -48,21 +48,44 @@ const raiseStderr = (lines) => {
   throw Object.assign(new Error(lines.join('\n')), { code: UpdateRefusal.STAGE_FAILED });
 };
 
+// The ledger is read before any fetch, so a ledger that cannot be read is the plan's failure (DR-0028 rule 1).
+const planned = async ({ readLedger, options, sources, now, planner }) => {
+  const ledger = await attempt(() => ({ intervals: readLedger() }));
+  if (!ledger.ok) raiseStderr([planFailedLine(ledger)]);
+  return orRefuse(planner(ledger.intervals, sources, now(), options.from)).plans;
+};
+
+/** Each source in turn, stopping at the first failure: later sources are not fetched (DR-0028 rule 6). */
+const fetchEachInTurn = async (plans, fetchStage, print) => {
+  const outcomes = [];
+  for (const { source, from, to } of plans) {
+    const outcome = { source, ...(await attempt(fetchStage, { source, from, to })) };
+    outcomes.push(outcome);
+    newsAboutFetch(outcome).forEach(print);
+    if (!outcome.ok) break;
+  }
+  return outcomes;
+};
+
+/** The one fetch outcome the summary speaks of: the first failure, or every source's committed days summed (DR-0028 rule 5). */
+const theFetchAsAWhole = (outcomes) =>
+  outcomes.find(({ ok }) => !ok) ?? { ok: true, windowsCommitted: outcomes.reduce((total, { windowsCommitted }) => total + windowsCommitted, 0) };
+
 /**
- * @param {{ options: { from?: string }, source: string, now: () => string, readLedger: () => object[],
+ * @param {{ options: { from?: string }, sources: string[], now: () => string, readLedger: () => object[],
  *           lock: { probe: () => void, acquire: () => () => void },
  *           fetchStage: (range: { source: string, from: string, to: string }) => Promise<{ windowsCommitted: number }>,
  *           buildStage: (options: { flags: Set<string> }) => Promise<unknown>, print: (line: string) => void }} capabilities
  * @returns {Promise<{ windowsCommitted: number }>} a failed stage is thrown as the `update.stage-failed` line
  */
-export async function runUpdate({ options, source, now, readLedger, lock, fetchStage, buildStage, print }) {
+export async function runUpdate({ options, sources, now, readLedger, lock, fetchStage, buildStage, print }) {
   const release = takeLock(lock);
   try {
-    const fetch = await fetchOutcome({ readLedger, options, source, now, fetchStage });
-    newsAboutFetch(fetch).forEach(print);
+    const plans = await planned({ readLedger, options, sources, now, planner: planEverySource });
+    const fetch = theFetchAsAWhole(await fetchEachInTurn(plans, fetchStage, print));
     const build = decideAfterFetch(fetch) === Next.BUILD ? await attempt(buildStage, { flags: new Set() }) : null;
     const { stdout, stderr, status } = summariseUpdate({ fetch, build });
-    stdout.slice(newsAboutFetch(fetch).length).forEach(print);
+    stdout.forEach(print);
     if (status !== 0) raiseStderr(stderr);
     return { windowsCommitted: fetch.windowsCommitted };
   } finally {
@@ -72,13 +95,11 @@ export async function runUpdate({ options, source, now, readLedger, lock, fetchS
 
 /**
  * The preview of `harvest update --dry-run`: it is handed no fetch capability, so it cannot fetch.
- * @param {{ options: { from?: string }, source: string, now: () => string, readLedger: () => object[],
+ * @param {{ options: { from?: string }, sources: string[], now: () => string, readLedger: () => object[],
  *           buildStage: (options: { flags: Set<string> }) => Promise<unknown>, print: (line: string) => void }} capabilities
  */
-export async function runUpdatePreview({ options, source, now, readLedger, buildStage, print }) {
-  const ledger = await attempt(() => ({ intervals: readLedger() }));
-  if (!ledger.ok) raiseStderr([planFailedLine(ledger)]);
-  const preview = orRefuse(previewUpdateRange(ledger.intervals, source, now(), options.from));
-  print(dryRunLine(preview));
+export async function runUpdatePreview({ options, sources, now, readLedger, buildStage, print }) {
+  const plans = await planned({ readLedger, options, sources, now, planner: previewEverySource });
+  plans.map(dryRunLine).forEach(print);
   await buildStage({ flags: new Set(['dry-run']) });
 }
