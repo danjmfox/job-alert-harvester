@@ -223,7 +223,7 @@ describe('status flags what would make the job fail tomorrow', () => {
     // Given an installed job whose logs were last written at 05:31 on 9 September
     const site = anInstallation();
     await anInstallationThatHasBeenDone(site);
-    writeLog(site.outLog, 'harvest update: nothing new from Gmail\nharvest update: complete, fetched 0 day(s), built the Sheet\n', '2026-09-09T05:31:00Z');
+    writeLog(site.outLog, 'harvest update: linkedin nothing new from Gmail\nharvest update: wttj nothing new from Gmail\nharvest update: complete, fetched 0 day(s), built the Sheet\n', '2026-09-09T05:31:00Z');
     writeLog(site.errLog, '', '2026-09-09T05:31:00Z');
     // When the operator runs status
     const result = await operatorRunsStatus(site);

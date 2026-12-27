@@ -86,11 +86,9 @@ const FAILURE_UNIVERSE = Object.freeze(['workspace.files', 'ledger.isDirectory',
 describe('@driving_adapter harvest update --from rescues an operator who has fetched nothing yet', () => {
   // `days` is every settled day the fetches covered, summed over the sources: three for linkedin alone when the new source is
   // already covered to yesterday, six when neither source has a ledger and the same `--from` seeds them both (US-04, DDD-12).
-  for (const [label, covered, welcomeCovered, days, runs] of [
-    ['an empty ledger', [], [{ from: WELCOME_BASELINE_FROM, to: YESTERDAY }], 3, it],
-    // Held back until update fetches every source: today the run plans linkedin alone, so the other source is neither seeded from
-    // `--from` nor counted in the closing line.
-    ['no ledger at all', null, null, 6, it.skip],
+  for (const [label, covered, welcomeCovered, days, welcomeNew, runs] of [
+    ['an empty ledger', [], [{ from: WELCOME_BASELINE_FROM, to: YESTERDAY }], 3, { messages: 0, adverts: 0 }, it],
+    ['no ledger at all', null, null, 6, { messages: 2, adverts: 3 }, it],
   ]) {
     runs(`@error update --from ${FIRST_DAY} on ${label} is not refused: it fetches every source from that day, builds and closes with ${days} days`, async () => {
       // Given alerts and digests wait for the 8th and yesterday, and the coverage ledger is ${label}
@@ -109,9 +107,9 @@ describe('@driving_adapter harvest update --from rescues an operator who has fet
       assertStateDelta(before, observeWeek(week), {
         universe: ['cache.messageIds', 'ledger.coverage', 'sheet.jobKeys'],
         expected: {
-          'cache.messageIds': { description: 'the two waiting alerts cached', holds: (b, a) => a.length >= b.length + 2 && week.waitingIds.every((id) => a.includes(id)) },
+          'cache.messageIds': { description: 'the two waiting alerts cached', holds: (b, a) => a.length === b.length + 2 + welcomeNew.messages && week.waitingIds.every((id) => a.includes(id)) },
           'ledger.coverage': coveringFor(Source.LINKEDIN, `${FIRST_DAY}..${YESTERDAY}`),
-          'sheet.jobKeys': { description: 'the waiting adverts appended', holds: (b, a) => a.length >= b.length + week.waitingAdvertKeys.length && week.waitingAdvertKeys.every((key) => a.includes(key)) },
+          'sheet.jobKeys': { description: 'the waiting adverts appended', holds: (b, a) => a.length === b.length + week.waitingAdvertKeys.length + welcomeNew.adverts && week.waitingAdvertKeys.every((key) => a.includes(key)) },
         },
       });
     }, SLOW);

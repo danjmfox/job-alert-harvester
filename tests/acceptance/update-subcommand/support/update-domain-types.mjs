@@ -67,19 +67,19 @@ const quoted = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** DR-0016 decision 3, with the source the line is about (US-04: the run says so for that source). */
 export const nothingNewLineFor = (source) => `harvest update: ${source} nothing new from Gmail`;
-/** Any source's nothing-new line, whoever it names: what a scenario that is not about the naming asserts. */
-export const NOTHING_NEW = /nothing new from Gmail/;
-/** One source's nothing-new line, whether or not the line names the source it is about. */
-export const nothingNewFor = (source) => new RegExp(`^harvest update: (?:${source} )?nothing new from Gmail$`);
+/** Any source's nothing-new line, whoever it names: what a scenario that is not about which source asserts. */
+export const NOTHING_NEW = /^harvest update: [a-z]+ nothing new from Gmail$/;
+/** One source's nothing-new line, which names that source (DR-0028 rule 4). */
+export const nothingNewFor = (source) => new RegExp(`^harvest update: ${quoted(source)} nothing new from Gmail$`);
 export const nothingNewLinesIn = (stdout) => linesOf(stdout).filter((line) => NOTHING_NEW.test(line));
 /** The closing line of a run whose two stages both succeeded; `days` is every settled day the fetches covered, summed over the sources. */
 export const summaryLineFor = (days) => `harvest update: complete, fetched ${days} day(s), built the Sheet`;
 export const SUMMARY_LINE = /^harvest update: complete, fetched (\d+) day\(s\), built the Sheet$/;
 /** What a preview says for one source: the range a run would fetch (clamped to settled days) and how many of its days that source's ledger does not cover. */
 export const dryRunLineForSource = (source, from, to, uncovered) => `harvest update --dry-run: ${source} would fetch ${from}..${to}, ${uncovered} uncovered day(s)`;
-/** The same range and count, whether or not the line names a source: what a scenario that is not about the naming asserts. */
-export const dryRunLineFor = (from, to, uncovered) => new RegExp(`^harvest update --dry-run:.*would fetch ${quoted(from)}\\.\\.${quoted(to)}, ${uncovered} uncovered day\\(s\\)$`);
-export const DRY_RUN_LINE = /^harvest update --dry-run:.*would fetch (\S+)\.\.(\S+), (\d+) uncovered day\(s\)$/;
+/** The same range and count for whichever source the line names: what a scenario that is not about which source asserts. */
+export const dryRunLineFor = (from, to, uncovered) => new RegExp(`^harvest update --dry-run: \\S+ would fetch ${quoted(from)}\\.\\.${quoted(to)}, ${uncovered} uncovered day\\(s\\)$`);
+export const DRY_RUN_LINE = /^harvest update --dry-run: \S+ would fetch (\S+)\.\.(\S+), (\d+) uncovered day\(s\)$/;
 /** The range a preview said it would fetch for one source: the line naming it, or the only line when none names a source. */
 export function previewedRangeIn(stdout, source) {
   const lines = linesOf(stdout).filter((line) => DRY_RUN_LINE.test(line));
@@ -93,8 +93,9 @@ export const FETCHED_DAY_LINE = (day) => new RegExp(`^harvest fetch: ${day}\\.\\
 export const BUILD_MERGED_LINE = 'harvest build: merged';
 export const BUILD_DRY_RUN_HEADING = /^harvest build --dry-run: plan for tab /;
 export const STAGE_FAILED_PREFIX = 'update.stage-failed:';
-/** A stage that stopped at an inner code, whether or not the stage names the source it was working on. */
-export const stageStoppedAt = (stage, code) => new RegExp(`^${quoted(STAGE_FAILED_PREFIX)} ${stage}(?: [a-z]+)? stopped at ${quoted(code)}`);
+/** A stage that stopped at an inner code: the fetch stage names its source, the others carry one word (DR-0028 rule 6). */
+export const stageStoppedAt = (stage, code) =>
+  new RegExp(`^${quoted(STAGE_FAILED_PREFIX)} ${stage === 'fetch' ? 'fetch [a-z]+' : stage} stopped at ${quoted(code)}`);
 export const KEEPS_THE_FETCH = 'the fetch is kept';
 export const RUN_AGAIN = 'run update again';
 
