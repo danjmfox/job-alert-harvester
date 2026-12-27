@@ -99,7 +99,7 @@ const aMorningWithTheNewSourceUnseeded = (overrides = {}) =>
   });
 
 describe('@driving_adapter harvest update brings every registered source into the Sheet in one run (US-04, AC-1, DR-0028 rules 1, 4 and 5)', () => {
-  it.skip('@driving_adapter @real-io Operator runs update and finds yesterday fetched for both senders, a line each, and one Sheet holding both their adverts', async () => {
+  it('@driving_adapter @real-io Operator runs update and finds yesterday fetched for both senders, a line each, and one Sheet holding both their adverts', async () => {
     // Given both sources are covered through the 8th and each has one of yesterday's messages waiting in the mailbox
     const week = aMorningWithBothSources();
     const before = observeEverySourceWeek(week);
@@ -148,7 +148,7 @@ describe('@driving_adapter harvest update brings every registered source into th
     expect(week.sheets.requestsTo('batch-update')).toHaveLength(1);
   }, SLOW);
 
-  it.skip('@error a source with nothing waiting says so for itself, and the run still fetches the other and builds', async () => {
+  it('@error a source with nothing waiting says so for itself, and the run still fetches the other and builds', async () => {
     // Given the new source is already covered through yesterday with nothing waiting, and LinkedIn still has yesterday to fetch
     const week = anEverySourceWeek({
       workspace: aScratchWorkspace(),
@@ -171,7 +171,7 @@ describe('@driving_adapter harvest update brings every registered source into th
     expect(daysAskedForBySource(week, Source.WELCOME)).toEqual([]);
   }, SLOW);
 
-  it.skip('a calendar day fetched for both sources counts twice in the closing line, and each source\'s own line explains the total', async () => {
+  it('a calendar day fetched for both sources counts twice in the closing line, and each source\'s own line explains the total', async () => {
     // Given both sources are covered to the 7th and each has mail waiting for the 8th and for yesterday
     const week = anEverySourceWeek({
       workspace: aScratchWorkspace(),
@@ -198,7 +198,7 @@ describe('@driving_adapter harvest update brings every registered source into th
 });
 
 describe('@driving_adapter a source that fails stops the morning before the build and is named (US-04, AC-2, DR-0028 rule 6)', () => {
-  it.skip('@error the new source\'s fetch failing stops the run: no build, exit 1, the stage names the new source, and LinkedIn\'s day is kept', async () => {
+  it('@error the new source\'s fetch failing stops the run: no build, exit 1, the stage names the new source, and LinkedIn\'s day is kept', async () => {
     // Given both sources have yesterday waiting, and Gmail refuses every listing of the new source's mail
     const week = aMorningWithBothSources();
     gmailListingFailsForSource(week, Source.WELCOME, () => forbiddenFor('forbidden'));
@@ -218,7 +218,7 @@ describe('@driving_adapter a source that fails stops the morning before the buil
     expect(coveredDaysOf(week, Source.WELCOME)).toEqual([`${SEVENTH}..${EIGHTH}`]);
   }, SLOW);
 
-  it.skip('@error the first source to fail ends the run: a failed LinkedIn fetch leaves the new source unasked and uncovered', async () => {
+  it('@error the first source to fail ends the run: a failed LinkedIn fetch leaves the new source unasked and uncovered', async () => {
     // Given Gmail refuses every listing of LinkedIn's mail
     const week = aMorningWithBothSources();
     gmailListingFailsForSource(week, Source.LINKEDIN, () => forbiddenFor('forbidden'));
@@ -232,7 +232,7 @@ describe('@driving_adapter a source that fails stops the morning before the buil
     expect(week.sheets.requests).toHaveLength(0);
   }, SLOW);
 
-  it.skip('@error a fetch interrupted by Gmail\'s quota keeps the days already committed, and the next run resumes at the first uncovered day', async () => {
+  it('@error a fetch interrupted by Gmail\'s quota keeps the days already committed, and the next run resumes at the first uncovered day', async () => {
     // Given both sources are covered to the 6th, each has mail waiting for the 7th, 8th and 9th, and Gmail answers any listing from the 8th with a quota refusal
     const week = anEverySourceWeek({
       workspace: aScratchWorkspace(),
@@ -273,7 +273,7 @@ describe('@driving_adapter a source that fails stops the morning before the buil
     expect(coveredDaysOf(week, Source.WELCOME)).toEqual([`2026-09-05..${YESTERDAY}`]);
   }, SLOW);
 
-  it.skip('@error the per-source lines stay on stdout when the build then fails, and the refusal says the fetch is kept', async () => {
+  it('@error the per-source lines stay on stdout when the build then fails, and the refusal says the fetch is kept', async () => {
     // Given both sources have yesterday waiting and the Sheet refuses the data batch
     const week = aMorningWithBothSources();
     sheetRejectsTheDataBatch(week, () => forbiddenFor('forbidden'));
@@ -290,7 +290,7 @@ describe('@driving_adapter a source that fails stops the morning before the buil
 });
 
 describe('@driving_adapter a source with no fetched days is explained before anything is fetched (US-04, AC-3, AC-7, DR-0028 rule 3)', () => {
-  it.skip('@error an unseeded new source refuses before any Gmail call, naming the source and the command that seeds it, both ends included', async () => {
+  it('@error an unseeded new source refuses before any Gmail call, naming the source and the command that seeds it, both ends included', async () => {
     // Given only LinkedIn has a ledger interval and the operator gives no start day
     const week = aMorningWithTheNewSourceUnseeded();
     const before = observeEverySourceWeekFiles(week);
@@ -307,7 +307,7 @@ describe('@driving_adapter a source with no fetched days is explained before any
     assertStateDelta(before, observeEverySourceWeekFiles(week), { universe: EVERY_SOURCE_FILES_UNIVERSE, expected: allUnchanged(EVERY_SOURCE_FILES_UNIVERSE) });
   }, SLOW);
 
-  it.skip('@error both sources unseeded are named together in one refusal, in registry order, with the command form given once', async () => {
+  it('@error both sources unseeded are named together in one refusal, in registry order, with the command form given once', async () => {
     // Given a ledger that holds no interval at all
     const week = anEverySourceWeek({
       workspace: aScratchWorkspace(),
@@ -328,7 +328,7 @@ describe('@driving_adapter a source with no fetched days is explained before any
     expect(week.gmail.requests).toHaveLength(0);
   }, SLOW);
 
-  it.skip('@error a preview refuses the same way, naming the unseeded source', async () => {
+  it('@error a preview refuses the same way, naming the unseeded source', async () => {
     // Given only LinkedIn has a ledger interval
     const week = aMorningWithTheNewSourceUnseeded();
     // When the operator previews the update
@@ -340,7 +340,7 @@ describe('@driving_adapter a source with no fetched days is explained before any
     expect(result.stdout).toBe('');
   }, SLOW);
 
-  it.skip('--from gives every source its start day, so the unseeded source is fetched from that day and LinkedIn from where it left off', async () => {
+  it('--from gives every source its start day, so the unseeded source is fetched from that day and LinkedIn from where it left off', async () => {
     // Given only LinkedIn has a ledger interval, running to the 8th, and the new source has digests waiting from the 7th
     const week = aMorningWithTheNewSourceUnseeded();
     // When the operator runs update --from 7 September
@@ -357,7 +357,7 @@ describe('@driving_adapter a source with no fetched days is explained before any
 });
 
 describe('@driving_adapter harvest update --dry-run previews every source and fetches none of them (US-04, AC-4, DR-0028 rule 7)', () => {
-  it.skip('@error the preview prints one line per source, in registry order, before the build\'s own preview, and makes no Gmail request and no write', async () => {
+  it('@error the preview prints one line per source, in registry order, before the build\'s own preview, and makes no Gmail request and no write', async () => {
     // Given both sources are covered through the 8th with yesterday waiting
     const week = aMorningWithBothSources();
     const before = observeEverySourceWeekFiles(week);
@@ -380,7 +380,7 @@ describe('@driving_adapter harvest update --dry-run previews every source and fe
     });
   }, SLOW);
 
-  it.skip('@error the preview counts each source\'s uncovered days from its own coverage', async () => {
+  it('@error the preview counts each source\'s uncovered days from its own coverage', async () => {
     // Given LinkedIn is covered through the 8th and the new source only for the 5th
     const week = anEverySourceWeek({
       workspace: aScratchWorkspace(),
@@ -416,7 +416,7 @@ describe('@driving_adapter harvest update reads the ledger before it fetches any
   ];
 
   for (const [label, spoil] of unreadableLedgers) {
-    it.skip(`@error a real run over ${label} stops at the plan, before any Gmail call, and changes nothing`, async () => {
+    it(`@error a real run over ${label} stops at the plan, before any Gmail call, and changes nothing`, async () => {
       // Given the coverage ledger cannot be read
       const week = aMorningWithBothSources();
       spoil(week);
@@ -432,7 +432,7 @@ describe('@driving_adapter harvest update reads the ledger before it fetches any
     }, SLOW);
   }
 
-  it.skip('@error a mailbox the new source has never written to is still only met at the fetch, after every source has been planned', async () => {
+  it('@error a mailbox the new source has never written to is still only met at the fetch, after every source has been planned', async () => {
     // Given both sources are covered through the 8th but the mailbox holds no recent mail from the new source
     const week = aMorningWithBothSources({ waitingDigests: [AN_OLD_DIGEST_IN_THE_MAILBOX] });
     // When the operator runs update

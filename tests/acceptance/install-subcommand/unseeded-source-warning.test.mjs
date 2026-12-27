@@ -38,7 +38,7 @@ const everySourceSeeded = (site) =>
   ]);
 
 describe('harvest status flags a source the daily update could not plan', () => {
-  it.skip('@error a ledger covering LinkedIn alone: status still reports and warns that the update would refuse, naming the unseeded source and the fetch that seeds it', async () => {
+  it('@error a ledger covering LinkedIn alone: status still reports and warns that the update would refuse, naming the unseeded source and the fetch that seeds it', async () => {
     // Given a machine whose coverage ledger covers LinkedIn and nothing else
     const site = anInstallation();
     // When the operator asks harvest status
@@ -51,7 +51,7 @@ describe('harvest status flags a source the daily update could not plan', () => 
     expect(baselineWarningsNaming(result.stderr, LINKEDIN)).toHaveLength(0);
   }, SLOW);
 
-  it.skip('@error a ledger that holds no interval at all: status warns once for each registered source, naming each', async () => {
+  it('@error a ledger that holds no interval at all: status warns once for each registered source, naming each', async () => {
     // Given a machine whose coverage ledger is empty
     const site = anInstallation({ ledger: 'empty' });
     // When the operator asks harvest status
@@ -73,7 +73,7 @@ describe('harvest status flags a source the daily update could not plan', () => 
     expect(linesOf(result.stderr).filter((line) => line.includes(NO_BASELINE))).toHaveLength(0);
   }, SLOW);
 
-  it.skip('@error a ledger status cannot read is reported as unreadable, with restoring it as the remedy, not as a source to seed', async () => {
+  it('@error a ledger status cannot read is reported as unreadable, with restoring it as the remedy, not as a source to seed', async () => {
     // Given the coverage ledger's place holds a directory, so it cannot be read
     const site = anInstallation();
     rmSync(site.ledgerPath);
@@ -88,7 +88,7 @@ describe('harvest status flags a source the daily update could not plan', () => 
     expect(statusFieldOf(result.stdout, 'installed')).not.toBeNull();
   }, SLOW);
 
-  it.skip('@error a ledger holding text that is not a ledger is reported the same way', async () => {
+  it('@error a ledger holding text that is not a ledger is reported the same way', async () => {
     // Given the coverage ledger holds text that is not a ledger
     const site = anInstallation();
     writeFileSync(site.ledgerPath, 'this is not a ledger', 'utf8');
@@ -102,7 +102,7 @@ describe('harvest status flags a source the daily update could not plan', () => 
 });
 
 describe('harvest install warns about each source the daily update could not plan', () => {
-  it.skip('@error a ledger covering LinkedIn alone: install warns naming the unseeded source, gives both ends of the fetch, and still writes both files', async () => {
+  it('@error a ledger covering LinkedIn alone: install warns naming the unseeded source, gives both ends of the fetch, and still writes both files', async () => {
     // Given a machine whose coverage ledger covers LinkedIn and nothing else
     const site = anInstallation();
     // When the operator runs install
