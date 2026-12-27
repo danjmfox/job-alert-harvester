@@ -256,7 +256,7 @@ External Integrations Requiring Contract Tests:
 | DR-0025 | A source may narrow its Gmail query by subject | accepted |
 | DR-0026 | The scanner closes an open tbody when its table closes | accepted |
 | DR-0027 | The card reader recognises a second layout for a followed company alert | accepted |
-| DR-0028 | `harvest update` plans every registered source before it fetches any | accepted 2026-12-16 (release R3; nothing built) |
+| DR-0028 | `harvest update` plans every registered source before it fetches any | accepted 2026-12-16 (release R3 built on `feat/wttj-update-all-sources`, not yet merged) |
 
 ### 12. gmail-api-source (added 2026-09-29; shipped)
 

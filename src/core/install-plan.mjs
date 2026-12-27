@@ -202,16 +202,14 @@ const missingFields = (read) => NEEDED_FROM_LAUNCHD.filter((name) => read[name] 
 
 const FIELD_NAMES = { state: 'state', runs: 'runs', lastExitCode: 'last exit code' };
 
-const LEDGER_PATH = '.cache/coverage.json';
-
 /**
  * What `status` says on stderr about the coverage ledger (DR-0028 rule 8): a ledger it cannot read is reported as what it is,
  * with restoring it as the remedy; otherwise one warning per source the daily update could not plan.
- * @param {{ intervals: object[] | null, unreadable: string | null, sources: string[], nowIso: string }} baseline
+ * @param {{ intervals: object[] | null, unreadable: string | null, ledgerPath: string, sources: string[], nowIso: string }} baseline
  */
-const ledgerNotes = ({ unreadable, ...baseline }) =>
+const ledgerNotes = ({ unreadable, ledgerPath, ...baseline }) =>
   unreadable !== null
-    ? [`${STATUS_PREFIX} ${unreadable}: ${LEDGER_PATH} is damaged or is not a ledger, so the daily update would stop at its plan; restore it from a copy`]
+    ? [`${STATUS_PREFIX} ${unreadable}: ${ledgerPath} is damaged or is not a ledger, so the daily update would stop at its plan; restore it from a copy`]
     : baselineWarning(baseline).map((warning) => `${STATUS_PREFIX} ${warning}`);
 
 const unrecognised = ({ command, text }) => ({

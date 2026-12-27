@@ -639,6 +639,7 @@ function runStatusCommand(options) {
     facts: place,
     reader: createLaunchAgentFiles().reader,
     readLedger: readLedgerFromDisk,
+    ledgerPath: LEDGER_PATH,
     sources: SOURCE_IDS,
     now: nowIso,
     launchctl: launchctlFor(place),
