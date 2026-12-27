@@ -10,8 +10,8 @@ Goal: make a macOS launchd job run `harvest update` every morning, write its out
 
 - You are on macOS, in the repository root, with the checkout on `main`. The job runs whatever the checkout holds when it fires, so `install` refuses any other branch unless you pass `--allow-any-branch`.
 - `auth` and `auth --target sheets` have succeeded, and `import` has recorded your Sheet: [Use a Google Sheet as the tracker](use-a-google-sheet-as-the-tracker.md).
-- The ledger holds at least one fetched day. If it does not, run `node src/cli/harvest.mjs fetch --source linkedin --from <first-day> --to <last-ended-day>` once: [Fetch new mail](fetch-new-mail.md).
-- A run by hand has worked. `node src/cli/harvest.mjs update --dry-run` prints the range it would fetch and the build preview, and `node src/cli/harvest.mjs update` runs it for real.
+- The ledger holds at least one fetched day for **every** registered source, `linkedin` and `wttj`. One source with no fetched day refuses the whole run before anything is fetched. For each source that has none, run `node src/cli/harvest.mjs fetch --source <id> --from <first-day> --to <last-ended-day>` once: [Fetch new mail](fetch-new-mail.md). `node src/cli/harvest.mjs status` names any source that still needs it.
+- A run by hand has worked. `node src/cli/harvest.mjs update --dry-run` prints the range it would fetch for each source and the build preview, and `node src/cli/harvest.mjs update` runs it for real.
 - `node` is on your `PATH` at a path that stays the same across upgrades.
 
 > **Why a stable node path.** The wrapper pins the absolute path of `node`, because launchd runs with a minimal `PATH`. Under a version manager such as mise or nvm that path can hold a version number and stop existing when node is upgraded. `install` warns when the path holds a version number.
@@ -56,7 +56,7 @@ Goal: make a macOS launchd job run `harvest update` every morning, write its out
    tail -n 20 .cache/logs/update.out.log .cache/logs/update.err.log
    ```
 
-   A good run ends the output log with `harvest update: complete, fetched <n> day(s), built the Sheet`. A run with no new mail also prints `harvest update: nothing new from Gmail` before it. A failed run ends the error log with an `update.stage-failed` line, and the notification shows the same line.
+   A good run ends the output log with `harvest update: complete, fetched <n> day(s), built the Sheet`, where `<n>` is the total over every source, so a day fetched for both counts twice. Before it, each source has said what it did: `harvest update: <source> fetched <n> day(s)`, or `harvest update: <source> nothing new from Gmail` when it had nothing waiting. A failed run ends the error log with an `update.stage-failed` line, whose stage names the source that stopped it, and the notification shows the same line.
 
 6. Run `status` again. After a good run, `last exit code` is `0` and `last output line` is the completion line.
 
@@ -111,11 +111,12 @@ Goal: make a macOS launchd job run `harvest update` every morning, write its out
 
 | You see | Do this |
 |---|---|
-| `install` warns `update.no-baseline` | The ledger covers no day, so the daily update would refuse. Run `fetch` once, as in [Before you start](#before-you-start). |
-| `update.no-baseline` in the error log | The ledger is empty or `.cache/` was removed. Run `fetch` once. |
+| `install` or `status` warns `update.no-baseline` | The ledger covers no day for the source the warning names, so the daily update would refuse before fetching anything. Run the `fetch` the warning gives, as in [Before you start](#before-you-start). |
+| `update.no-baseline` in the error log | A source named in the line has no fetched day: the ledger is empty, `.cache/` was removed, or a source was added to the registry and never seeded. Run `fetch --source <id> --from <day> --to <day>` once for each source it names. |
+| `harvest status: ledger.unreadable` | `.cache/coverage.json` is damaged or is not a ledger, so the run would stop at its plan. Restore the file from a copy; seeding a source is the wrong remedy and deleting it makes every day uncovered. |
 | `update.already-running` | Another update is running. Wait for it, or check for a stuck process. |
-| `update.stage-failed: fetch stopped at gmail.reauth-required` | Run `node src/cli/harvest.mjs auth`, then `launchctl kickstart -k gui/$(id -u)/local.job-alert-harvester.update`. |
-| `update.stage-failed: fetch stopped at gmail.sender-matches-nothing` | The mailbox has never held an alert from the sender, so the fetch stops. Check you consented as the mailbox that receives the alerts. |
+| `update.stage-failed: fetch <source> stopped at gmail.reauth-required` | Run `node src/cli/harvest.mjs auth`, then `launchctl kickstart -k gui/$(id -u)/local.job-alert-harvester.update`. |
+| `update.stage-failed: fetch <source> stopped at gmail.sender-matches-nothing` | The mailbox has never held mail from that source's sender, so the fetch stops and no later source is fetched. Check you consented as the mailbox that receives the alerts. |
 | `update.stage-failed: build stopped at ...` | The fetch is kept. Fix the build's code (listed in the [refusals reference](../reference/refusals.md)), then run the job again. |
 | `update.stage-failed: lock stopped at ...` | `.cache/update.lock` is unreadable or `.cache/` is not writable. See `lock.*` in the [refusals reference](../reference/refusals.md). |
 | `status` shows `drift: plist`, `wrapper` or `plist and wrapper` | A file differs from what `install` would write. Run `install --load` again. |
