@@ -40,7 +40,7 @@ const everySourceSeeded = (site) =>
 describe('harvest status flags a source the daily update could not plan', () => {
   it('@error a ledger covering LinkedIn alone: status still reports and warns that the update would refuse, naming the unseeded source and the fetch that seeds it', async () => {
     // Given a machine whose coverage ledger covers LinkedIn and nothing else
-    const site = anInstallation();
+    const site = anInstallation({ ledger: 'linkedin-only' });
     // When the operator asks harvest status
     const result = await operatorRunsStatus(site);
     // Then it reports as usual, exits 0, and warns on stderr about the source with no baseline, with both ends of the remedy
@@ -104,7 +104,7 @@ describe('harvest status flags a source the daily update could not plan', () => 
 describe('harvest install warns about each source the daily update could not plan', () => {
   it('@error a ledger covering LinkedIn alone: install warns naming the unseeded source, gives both ends of the fetch, and still writes both files', async () => {
     // Given a machine whose coverage ledger covers LinkedIn and nothing else
-    const site = anInstallation();
+    const site = anInstallation({ ledger: 'linkedin-only' });
     // When the operator runs install
     const result = await operatorRunsInstall(site);
     // Then it succeeds with a warning that names the source which would meet the refusal each morning

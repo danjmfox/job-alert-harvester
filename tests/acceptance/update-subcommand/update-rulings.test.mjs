@@ -148,14 +148,14 @@ describe('@driving_adapter harvest update treats what it cannot read as a stage 
     const result = await operatorRunsUpdate(week);
     expect(result.status).toBe(1);
     expect(stageFailedLinesIn(result.stderr)).toHaveLength(1);
-    expect(lastLineOf(result.stderr)).toMatch(stageStoppedAt('fetch', 'ledger.unreadable'));
+    expect(lastLineOf(result.stderr)).toMatch(stageStoppedAt('plan', 'ledger.unreadable'));
     expect(result.stdout).toBe('');
     assertStateDelta(before, observeWhatAFailureMustNotChange(week), { universe: FAILURE_UNIVERSE, expected: allUnchanged(FAILURE_UNIVERSE) });
     expect(week.gmail.requests).toHaveLength(0);
     expect(week.sheets.requests).toHaveLength(0);
   };
 
-  it('@error a ledger that cannot be read as a file stops update at the fetch with ledger.unreadable, reaches no service and changes nothing', async () => {
+  it('@error a ledger that cannot be read as a file stops update at the plan with ledger.unreadable, reaches no service and changes nothing', async () => {
     // Given the coverage ledger's place holds a directory, so it cannot be read
     const week = theUsualWeek(aScratchWorkspace());
     rmSync(ledgerPathOf(week));
@@ -164,7 +164,7 @@ describe('@driving_adapter harvest update treats what it cannot read as a stage 
     await expectTheFetchStoppedAtTheLedger(week);
   }, SLOW);
 
-  it('@error a ledger whose contents cannot be understood stops update the same way: the fetch named with ledger.unreadable', async () => {
+  it('@error a ledger whose contents cannot be understood stops update the same way: the plan named with ledger.unreadable', async () => {
     // Given the coverage ledger holds text that is not a ledger
     const week = theUsualWeek(aScratchWorkspace());
     writeFileSync(ledgerPathOf(week), 'this is not a ledger', 'utf8');

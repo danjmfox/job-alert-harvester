@@ -178,12 +178,12 @@ describe('@driving_adapter harvest update refuses a command line the option tabl
 describe('@driving_adapter harvest update refuses to guess where to start from an empty ledger', () => {
   it('@error with no ledger at all update refuses update.no-baseline, points to fetch --from, and reaches no service', async () => {
     const week = anOperatorsWeek({ workspace: aScratchWorkspace(), cached: [anAlertOn('2026-09-07', { first: 1 })], waiting: [anAlertOn(YESTERDAY, { first: 2 })], covered: null });
-    await expectARefusalThatChangesNothing(week, [], UpdateRefusal.NO_BASELINE, { extra: ['fetch --from'] });
+    await expectARefusalThatChangesNothing(week, [], UpdateRefusal.NO_BASELINE, { extra: ['--from <day> --to <day>'] });
   }, SLOW);
 
   it('@error a ledger that exists and is empty refuses the same way', async () => {
     const week = anOperatorsWeek({ workspace: aScratchWorkspace(), cached: [anAlertOn('2026-09-07', { first: 1 })], waiting: [anAlertOn(YESTERDAY, { first: 2 })], covered: [] });
-    await expectARefusalThatChangesNothing(week, [], UpdateRefusal.NO_BASELINE, { extra: ['fetch --from'] });
+    await expectARefusalThatChangesNothing(week, [], UpdateRefusal.NO_BASELINE, { extra: ['--from <day> --to <day>'] });
   }, SLOW);
 
   it('@error a ledger that covers only another source gives linkedin no baseline', async () => {
@@ -194,12 +194,12 @@ describe('@driving_adapter harvest update refuses to guess where to start from a
       covered: [{ from: '2026-09-01', to: '2026-09-08', source: 'glassdoor' }],
       welcomeCovered: null,
     });
-    await expectARefusalThatChangesNothing(week, [], UpdateRefusal.NO_BASELINE, { extra: ['fetch --from'] });
+    await expectARefusalThatChangesNothing(week, [], UpdateRefusal.NO_BASELINE, { extra: ['--from <day> --to <day>'] });
   }, SLOW);
 
   it('@error a preview refuses the same way: update --dry-run with an empty ledger is update.no-baseline', async () => {
     const week = anOperatorsWeek({ workspace: aScratchWorkspace(), cached: [anAlertOn('2026-09-07', { first: 1 })], covered: [] });
-    await expectARefusalThatChangesNothing(week, ['--dry-run'], UpdateRefusal.NO_BASELINE, { extra: ['fetch --from'] });
+    await expectARefusalThatChangesNothing(week, ['--dry-run'], UpdateRefusal.NO_BASELINE, { extra: ['--from <day> --to <day>'] });
   }, SLOW);
 
   it('@error once the operator has backfilled with fetch --from, update has a baseline and runs', async () => {

@@ -23,6 +23,7 @@ import { aSheetHoldingTheCache, anEmptySheet, dedupKeyOf, messagesOf } from '../
 import { isoDay } from './update-oracle.mjs';
 
 export { WelcomeAlert, aDigest, WELCOME_LABEL, WELCOME_SENDER, THREE_CARD_ADVERTS };
+export { RetryRefusal } from './update-domain-types.mjs';
 export { YESTERDAY, TODAY, NOW, Role, Search, anAlertOn, operatorRuns, operatorRunsUpdate, aScratchWorkspace, useWorkspaceCleanup } from './update-domain-types.mjs';
 export { BUILD_DRY_RUN_HEADING, BUILD_MERGED_LINE, KEEPS_THE_FETCH, STAGE_FAILED_PREFIX, SUMMARY_LINE, UpdateRefusal, summaryLineFor } from './update-domain-types.mjs';
 export { includesLine, indexOfLineMatching, lastLineOf, linesOf, stageFailedLinesIn } from './update-domain-types.mjs';
