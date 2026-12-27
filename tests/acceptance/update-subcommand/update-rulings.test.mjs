@@ -13,18 +13,21 @@ import { json } from '../gmail-api-source/support/gmail-fake.mjs';
 import {
   BUILD_MERGED_LINE,
   DRY_RUN_LINE,
-  NOTHING_NEW_LINE,
   STAGE_FAILED_PREFIX,
   SUMMARY_LINE,
   SheetsRefusal,
+  Source,
   UpdateRefusal,
   WEEK_FILES_UNIVERSE,
+  WELCOME_BASELINE_FROM,
   YESTERDAY,
+  aDigestOn,
   anAlertOn,
   anOperatorsWeek,
   aLockHeldBy,
   aScratchWorkspace,
   coveredDays,
+  coveringFor,
   daysGmailWasAskedFor,
   dryRunLineFor,
   fileDigests,
@@ -32,11 +35,14 @@ import {
   lastLineOf,
   ledgerPathOf,
   linesOf,
+  nothingNewFor,
+  nothingNewLinesIn,
   observeWeek,
   observeWeekFiles,
   operatorRunsUpdate,
   sheetRejectsTheDataBatch,
   stageFailedLinesIn,
+  stageStoppedAt,
   summaryLineFor,
   theLockHolder,
   theUsualWeek,
@@ -51,12 +57,14 @@ const grew = (what) => ({ description: what, holds: (before, after) => after > b
 const allUnchanged = (names) => Object.fromEntries(names.map((name) => [name, unchanged()]));
 const cacheDirectoryOf = (week) => join(week.workspace, '.cache');
 
-/** The operator has never fetched: alerts wait in the mailbox for the 8th and yesterday, and the cache holds nothing. */
-const aWeekWithNoFetchedDays = (covered) =>
+/** The operator has never fetched: alerts wait for the 8th and yesterday, Welcome digests wait for the same days, and the cache holds nothing. */
+const aWeekWithNoFetchedDays = (covered, welcomeCovered) =>
   anOperatorsWeek({
     workspace: aScratchWorkspace(),
     waiting: [anAlertOn('2026-09-08', { first: 1 }), anAlertOn(YESTERDAY, { first: 2 })],
     covered,
+    welcomeCovered,
+    welcomeWaiting: [aDigestOn('2026-09-08', { id: 'd16e5700000000e1' }), aDigestOn(YESTERDAY, { id: 'd16e5700000000e2' })],
     sheet: 'headers-only',
   });
 
@@ -76,30 +84,32 @@ const observeWhatAFailureMustNotChange = (week) => ({
 const FAILURE_UNIVERSE = Object.freeze(['workspace.files', 'ledger.isDirectory', 'gmail.requestCount', 'sheets.requestCount']);
 
 describe('@driving_adapter harvest update --from rescues an operator who has fetched nothing yet', () => {
-  for (const [label, covered] of [
-    ['an empty ledger', []],
-    ['no ledger at all', null],
+  // `days` is every settled day the fetches covered, summed over the sources: three for linkedin alone when the new source is
+  // already covered to yesterday, six when neither source has a ledger and the same `--from` seeds them both (US-04, DDD-12).
+  for (const [label, covered, welcomeCovered, days, welcomeNew, runs] of [
+    ['an empty ledger', [], [{ from: WELCOME_BASELINE_FROM, to: YESTERDAY }], 3, { messages: 0, adverts: 0 }, it],
+    ['no ledger at all', null, null, 6, { messages: 2, adverts: 3 }, it],
   ]) {
-    it(`@error update --from ${FIRST_DAY} on ${label} is not refused: it fetches from that day, builds and closes with three days`, async () => {
-      // Given alerts wait for the 8th and yesterday, and the coverage ledger is ${label}
-      const week = aWeekWithNoFetchedDays(covered);
+    runs(`@error update --from ${FIRST_DAY} on ${label} is not refused: it fetches every source from that day, builds and closes with ${days} days`, async () => {
+      // Given alerts and digests wait for the 8th and yesterday, and the coverage ledger is ${label}
+      const week = aWeekWithNoFetchedDays(covered, welcomeCovered);
       const before = observeWeek(week);
       // When the operator runs update --from 7 September
       const result = await operatorRunsUpdate(week, '--from', FIRST_DAY);
-      // Then it is not refused for want of a baseline, and closes with the summary for the three days fetched
+      // Then it is not refused for want of a baseline, and closes with the summary for every day fetched across the sources
       expect(result.status, result.stderr).toBe(0);
       expect(result.stderr).not.toContain(UpdateRefusal.NO_BASELINE);
       expect(includesLine(result.stdout, BUILD_MERGED_LINE)).toBe(true);
-      expect(lastLineOf(result.stdout)).toBe(summaryLineFor(3));
+      expect(lastLineOf(result.stdout)).toBe(summaryLineFor(days));
       // And Gmail was asked for the 7th, 8th and 9th in order, and they are now cached and covered, with the adverts in the Sheet
       expect(daysGmailWasAskedFor(week)).toEqual([FIRST_DAY, '2026-09-08', YESTERDAY]);
       expect(coveredDays(week)).toEqual([`${FIRST_DAY}..${YESTERDAY}`]);
       assertStateDelta(before, observeWeek(week), {
         universe: ['cache.messageIds', 'ledger.coverage', 'sheet.jobKeys'],
         expected: {
-          'cache.messageIds': { description: 'the two waiting alerts cached', holds: (b, a) => a.length === b.length + 2 && week.waitingIds.every((id) => a.includes(id)) },
-          'ledger.coverage': { description: 'covered 7th to yesterday', holds: (_b, a) => JSON.stringify(a.map(({ from, to }) => `${from}..${to}`)) === JSON.stringify([`${FIRST_DAY}..${YESTERDAY}`]) },
-          'sheet.jobKeys': { description: 'the waiting adverts appended', holds: (b, a) => a.length === b.length + week.waitingAdvertKeys.length && week.waitingAdvertKeys.every((key) => a.includes(key)) },
+          'cache.messageIds': { description: 'the two waiting alerts cached', holds: (b, a) => a.length === b.length + 2 + welcomeNew.messages && week.waitingIds.every((id) => a.includes(id)) },
+          'ledger.coverage': coveringFor(Source.LINKEDIN, `${FIRST_DAY}..${YESTERDAY}`),
+          'sheet.jobKeys': { description: 'the waiting adverts appended', holds: (b, a) => a.length === b.length + week.waitingAdvertKeys.length + welcomeNew.adverts && week.waitingAdvertKeys.every((key) => a.includes(key)) },
         },
       });
     }, SLOW);
@@ -136,14 +146,14 @@ describe('@driving_adapter harvest update treats what it cannot read as a stage 
     const result = await operatorRunsUpdate(week);
     expect(result.status).toBe(1);
     expect(stageFailedLinesIn(result.stderr)).toHaveLength(1);
-    expect(lastLineOf(result.stderr).startsWith(`${STAGE_FAILED_PREFIX} fetch stopped at ledger.unreadable`)).toBe(true);
+    expect(lastLineOf(result.stderr)).toMatch(stageStoppedAt('plan', 'ledger.unreadable'));
     expect(result.stdout).toBe('');
     assertStateDelta(before, observeWhatAFailureMustNotChange(week), { universe: FAILURE_UNIVERSE, expected: allUnchanged(FAILURE_UNIVERSE) });
     expect(week.gmail.requests).toHaveLength(0);
     expect(week.sheets.requests).toHaveLength(0);
   };
 
-  it('@error a ledger that cannot be read as a file stops update at the fetch with ledger.unreadable, reaches no service and changes nothing', async () => {
+  it('@error a ledger that cannot be read as a file stops update at the plan with ledger.unreadable, reaches no service and changes nothing', async () => {
     // Given the coverage ledger's place holds a directory, so it cannot be read
     const week = theUsualWeek(aScratchWorkspace());
     rmSync(ledgerPathOf(week));
@@ -152,7 +162,7 @@ describe('@driving_adapter harvest update treats what it cannot read as a stage 
     await expectTheFetchStoppedAtTheLedger(week);
   }, SLOW);
 
-  it('@error a ledger whose contents cannot be understood stops update the same way: the fetch named with ledger.unreadable', async () => {
+  it('@error a ledger whose contents cannot be understood stops update the same way: the plan named with ledger.unreadable', async () => {
     // Given the coverage ledger holds text that is not a ledger
     const week = theUsualWeek(aScratchWorkspace());
     writeFileSync(ledgerPathOf(week), 'this is not a ledger', 'utf8');
@@ -220,7 +230,8 @@ describe('@driving_adapter harvest update keeps the nothing-new line when the bu
     expect(lastLineOf(result.stderr).startsWith(`${STAGE_FAILED_PREFIX} build`)).toBe(true);
     expect(lastLineOf(result.stderr)).toContain(SheetsRefusal.REQUEST_REJECTED);
     // And stdout says nothing new exactly once, and does not claim the run completed
-    expect(linesOf(result.stdout).filter((line) => line === NOTHING_NEW_LINE)).toHaveLength(1);
+    expect(includesLine(result.stdout, nothingNewFor(Source.LINKEDIN))).toBe(true);
+    expect(new Set(nothingNewLinesIn(result.stdout)).size).toBe(nothingNewLinesIn(result.stdout).length);
     expect(linesOf(result.stdout).some((line) => SUMMARY_LINE.test(line))).toBe(false);
     expect(week.gmail.requests).toHaveLength(0);
     expect(observeWeek(week)['sheet.jobKeys']).toEqual(before['sheet.jobKeys']);
@@ -254,7 +265,7 @@ describe('@driving_adapter harvest update --dry-run treats a ledger it cannot re
       // Then the plan is named with the ledger's own code, once, last on stderr
       expect(result.status).toBe(1);
       expect(stageFailedLinesIn(result.stderr)).toHaveLength(1);
-      expect(lastLineOf(result.stderr).startsWith(`${STAGE_FAILED_PREFIX} plan stopped at ledger.unreadable`)).toBe(true);
+      expect(lastLineOf(result.stderr)).toMatch(stageStoppedAt('plan', 'ledger.unreadable'));
     }, SLOW);
 
     it(`@error a preview over ${label} prints nothing on stdout: no update.stage-failed line and no preview line`, async () => {

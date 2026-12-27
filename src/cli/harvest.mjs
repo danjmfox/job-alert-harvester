@@ -72,6 +72,8 @@ const SHEETS_TARGET = 'sheets';
 const CREDENTIAL_DIRECTORY = ['.config', 'job-alert-harvester'];
 const CONSENT_TIMEOUT_MS = 5 * 60 * 1000;
 const DEFAULT_SOURCE = 'linkedin';
+/** Every registered source, in the order the registry declares them: what `update`, `install` and `status` work over (DR-0028 rule 1). */
+const SOURCE_IDS = REGISTRY.map((descriptor) => descriptor.id);
 const LEDGER_PATH = '.cache/coverage.json';
 const CACHE_ROOT = '.cache/messages';
 const RECEIPTS_DIR = '.cache/receipts';
@@ -562,7 +564,7 @@ function readLedgerFromDisk() {
 function runUpdateCommand(options) {
   const shared = {
     options,
-    source: DEFAULT_SOURCE,
+    sources: SOURCE_IDS,
     now: nowIso,
     readLedger: readLedgerFromDisk,
     buildStage: runSheetsBuild,
@@ -624,7 +626,7 @@ const warnToConsole = (line) => console.error(line);
 function runInstallCommand(options) {
   refuseBeforeReading({ platform: process.platform, options });
   const files = createLaunchAgentFiles();
-  const shared = { facts: gatherInstallFacts(files.reader), options, readLedger: readLedgerFromDisk, source: DEFAULT_SOURCE, now: nowIso, print: printToConsole, warn: warnToConsole };
+  const shared = { facts: gatherInstallFacts(files.reader), options, readLedger: readLedgerFromDisk, sources: SOURCE_IDS, now: nowIso, print: printToConsole, warn: warnToConsole };
   if (options.flags.has('dry-run')) return runInstallPreview(shared);
   const launchctl = options.flags.has('load') ? launchctlFor(shared.facts) : undefined;
   return runInstall({ ...shared, writer: files.writer, launchctl });
@@ -633,7 +635,17 @@ function runInstallCommand(options) {
 function runStatusCommand(options) {
   refuseBeforeReading({ platform: process.platform, options });
   const place = hostPlace();
-  return runStatus({ facts: place, reader: createLaunchAgentFiles().reader, launchctl: launchctlFor(place), print: printToConsole, warn: warnToConsole });
+  return runStatus({
+    facts: place,
+    reader: createLaunchAgentFiles().reader,
+    readLedger: readLedgerFromDisk,
+    ledgerPath: LEDGER_PATH,
+    sources: SOURCE_IDS,
+    now: nowIso,
+    launchctl: launchctlFor(place),
+    print: printToConsole,
+    warn: warnToConsole,
+  });
 }
 
 function runUninstallCommand(options) {

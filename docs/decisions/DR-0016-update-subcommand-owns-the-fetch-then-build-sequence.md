@@ -3,8 +3,11 @@ id: DR-0016
 status: accepted
 dateCreated: 2026-10-05
 domain: job-alert-harvester
-relatedTo: [DR-0001, DR-0009, DR-0012, DR-0013, DR-0015, DR-0018]
+relatedTo: [DR-0001, DR-0009, DR-0012, DR-0013, DR-0015, DR-0018, DR-0028]
 changelog:
+  - date: 2026-12-16
+    version: 1.2.2
+    note: Pointer added to DR-0028, which refines this record for more than one source and moves a real run's unreadable-ledger failure from the fetch stage to the plan stage. Not yet built.
   - date: 2026-10-06
     version: 1.2.1
     note: Pointer added to DR-0018, which reverses decisions 9, 10 and 12 in part by generating the scheduler files

@@ -139,7 +139,10 @@ describe('an installation is a machine with a real checkout on it', () => {
     expect(git(site.workspace, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('main');
     expect(git(site.workspace, 'rev-list', '--count', 'HEAD')).toBe('1');
     expect(realpathSync(join(site.workspace, 'src/cli/harvest.mjs'))).toBe(realpathSync(join(PROJECT_ROOT, 'src/cli/harvest.mjs')));
-    expect(JSON.parse(readFileSync(site.ledgerPath, 'utf8'))).toMatchObject([{ source: 'linkedin', from: '2026-09-07', to: '2026-09-09' }]);
+    expect(JSON.parse(readFileSync(site.ledgerPath, 'utf8'))).toMatchObject([
+      { source: 'linkedin', from: '2026-09-07', to: '2026-09-09' },
+      { source: 'wttj', from: '2026-09-07', to: '2026-09-09' },
+    ]);
     expect(lstatSync(site.execPath).mode & 0o111).not.toBe(0);
     expect(site.workspace).toBe(realpathSync(site.workspace));
   });
@@ -153,6 +156,8 @@ describe('an installation is a machine with a real checkout on it', () => {
   });
 
   it('the ledger comes covered, empty, covering only another source, or not at all (no .cache/ either)', () => {
+    expect(JSON.parse(readFileSync(anInstallation({ ledger: 'covered' }).ledgerPath, 'utf8')).map((interval) => interval.source)).toEqual(['linkedin', 'wttj']);
+    expect(JSON.parse(readFileSync(anInstallation({ ledger: 'linkedin-only' }).ledgerPath, 'utf8')).map((interval) => interval.source)).toEqual(['linkedin']);
     expect(JSON.parse(readFileSync(anInstallation({ ledger: 'empty' }).ledgerPath, 'utf8'))).toEqual([]);
     expect(JSON.parse(readFileSync(anInstallation({ ledger: 'other-source' }).ledgerPath, 'utf8')).map((interval) => interval.source)).toEqual(['glassdoor']);
     const absent = anInstallation({ ledger: 'absent' });

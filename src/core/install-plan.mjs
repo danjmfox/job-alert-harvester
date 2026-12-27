@@ -1,6 +1,6 @@
 // PURE. The plans and the report of install, uninstall and status.
 
-import { UpdateRefusal, planUpdateRange } from './update-plan.mjs';
+import { UpdateRefusal, planUpdateRange, seedCommandFor } from './update-plan.mjs';
 import { readLaunchdPrint } from './launchd-print.mjs';
 import { InstallRefusal } from './install-refusal.mjs';
 import { DEFAULT_AT, LABEL, parseAt, pathsFor, renderPlist, renderWrapper } from './launch-agent.mjs';
@@ -71,10 +71,14 @@ const branchRefusalFor = (checkout) => {
 const PROTECTED_FOLDER = 'Documents';
 const VERSIONED_SEGMENT = /\/v?\d+\.\d+(\.\d+)?\//;
 
-const baselineWarning = ({ intervals, source, nowIso }) =>
-  intervals !== null && planUpdateRange(intervals, source, nowIso, undefined).refusal === undefined
-    ? []
-    : [`${UpdateRefusal.NO_BASELINE}: the daily update would refuse until a fetch has covered some days; run harvest fetch --from <day>`];
+/** Every source the daily update could not plan (DR-0028 rule 8); an unreadable ledger counts as no baseline for `install`, as it always has. */
+const unseededSources = ({ intervals, sources, nowIso }) =>
+  sources.filter((source) => intervals === null || planUpdateRange(intervals, source, nowIso, undefined).refusal !== undefined);
+
+const baselineWarning = (baseline) =>
+  unseededSources(baseline).map(
+    (source) => `${UpdateRefusal.NO_BASELINE}: ${source} has no fetched days to start from, so the daily update would refuse; ${seedCommandFor(source)}`,
+  );
 
 const nodeWarning = (nodePath) =>
   VERSIONED_SEGMENT.test(nodePath) ? [`the pinned node ${nodePath} holds a version number; upgrading node would break the job, so run harvest install again afterwards`] : [];
@@ -198,6 +202,16 @@ const missingFields = (read) => NEEDED_FROM_LAUNCHD.filter((name) => read[name] 
 
 const FIELD_NAMES = { state: 'state', runs: 'runs', lastExitCode: 'last exit code' };
 
+/**
+ * What `status` says on stderr about the coverage ledger (DR-0028 rule 8): a ledger it cannot read is reported as what it is,
+ * with restoring it as the remedy; otherwise one warning per source the daily update could not plan.
+ * @param {{ intervals: object[] | null, unreadable: string | null, ledgerPath: string, sources: string[], nowIso: string }} baseline
+ */
+const ledgerNotes = ({ unreadable, ledgerPath, ...baseline }) =>
+  unreadable !== null
+    ? [`${STATUS_PREFIX} ${unreadable}: ${ledgerPath} is damaged or is not a ledger, so the daily update would stop at its plan; restore it from a copy`]
+    : baselineWarning(baseline).map((warning) => `${STATUS_PREFIX} ${warning}`);
+
 const unrecognised = ({ command, text }) => ({
   refusal: InstallRefusal.UNRECOGNISED_OUTPUT,
   detail: `${command} printed nothing this harvest understands`,
@@ -228,5 +242,5 @@ export function reportStatus(facts, printed) {
   ];
   const missing = printed.loaded ? missingFields(read) : [];
   const stderr = missing.length === 0 ? [] : [`${STATUS_PREFIX} ${printed.command} did not show ${missing.map((name) => FIELD_NAMES[name]).join(', ')}; they are reported as ${UNKNOWN}`];
-  return { stdout, stderr };
+  return { stdout, stderr: [...stderr, ...ledgerNotes(facts.baseline)] };
 }

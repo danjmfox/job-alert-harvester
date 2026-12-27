@@ -116,7 +116,7 @@ const NODES = (sandbox, hostileDirectory) => ({
  * @param {string} [options.platform] what the process believes `process.platform` is
  * @param {number} [options.uid] what it believes `process.getuid()` is
  * @param {string | null} [options.branch] `main`, another branch name, `detached`, or null for a directory that is not a git checkout
- * @param {'covered' | 'empty' | 'other-source' | 'absent'} [options.ledger] the coverage ledger: covers 7 to 9 September for linkedin, holds nothing, covers only another source, or no file and no `.cache/`
+ * @param {'covered' | 'linkedin-only' | 'empty' | 'other-source' | 'absent'} [options.ledger] the coverage ledger: covers 7 to 9 September for every registered source, for linkedin alone, holds nothing, covers only an unregistered source, or no file and no `.cache/`
  * @param {'plain' | 'stable' | 'versioned' | 'fake'} [options.node] the node binary: a plain path, a versioned path with a stable `PATH` symlink to it, a versioned path with none, or a fake that records its calls
  * @param {string | null} [options.checkoutName] the directory name of the checkout (a hostile one, or a second one)
  * @param {string | null} [options.insideHome] a folder under HOME to keep the checkout in (the protected-folder case)
@@ -149,7 +149,13 @@ export function anInstallation({
     else if (branch !== 'main') git(workspace, 'checkout', '-q', '-b', branch);
   }
   const ledgerPath = join(workspace, '.cache/coverage.json');
-  const intervals = { covered: [anInterval({ from: '2026-09-07', to: '2026-09-09', messageCount: 3 })], empty: [], 'other-source': [anInterval({ source: 'glassdoor', from: '2026-09-07', to: '2026-09-09' })] };
+  const linkedinOnly = [anInterval({ from: '2026-09-07', to: '2026-09-09', messageCount: 3 })];
+  const intervals = {
+    covered: [...linkedinOnly, anInterval({ source: 'wttj', from: '2026-09-07', to: '2026-09-09', messageCount: 3 })],
+    'linkedin-only': linkedinOnly,
+    empty: [],
+    'other-source': [anInterval({ source: 'glassdoor', from: '2026-09-07', to: '2026-09-09' })],
+  };
   if (ledger !== 'absent') writeJson(ledgerPath, intervals[ledger]);
 
   const nodes = NODES(sandbox, nodeDirectoryName);

@@ -11,10 +11,11 @@ import {
   AN_OLD_ALERT_IN_THE_MAILBOX,
   BUILD_MERGED_LINE,
   FETCHED_DAY_LINE,
-  NOTHING_NEW_LINE,
+  NOTHING_NEW,
   NOW,
   Role,
   Search,
+  Source,
   STAGE_FAILED_PREFIX,
   SUMMARY_LINE,
   TODAY,
@@ -26,12 +27,15 @@ import {
   anOperatorsWeek,
   aScratchWorkspace,
   coveredDays,
+  coveringFor,
   daysGmailWasAskedFor,
   includesLine,
   indexOfLineMatching,
   lastLineOf,
   linesOf,
   observeWeek,
+  nothingNewFor,
+  nothingNewLinesIn,
   observeWeekFiles,
   operatorRuns,
   operatorRunsUpdate,
@@ -65,7 +69,7 @@ describe('@driving_adapter harvest update brings the cache and the Google Sheet 
       universe: WEEK_UNIVERSE,
       expected: {
         'cache.messageIds': setTo([...week.cachedIds, ...week.waitingIds].sort()),
-        'ledger.coverage': setTo([{ source: 'linkedin', from: '2026-09-07', to: YESTERDAY }]),
+        'ledger.coverage': coveringFor(Source.LINKEDIN, `2026-09-07..${YESTERDAY}`),
         'sheet.jobKeys': newOnesAppended(week.waitingAdvertKeys),
         'sheet.writeRequests': grew('the data was written'),
         'gmail.requestCount': grew('Gmail was read'),
@@ -90,8 +94,9 @@ describe('@driving_adapter harvest update brings the cache and the Google Sheet 
     const result = await operatorRunsUpdate(week);
     // Then it says nothing new from Gmail once, before the build, and closes with a summary of zero days
     expect(result.status, result.stderr).toBe(0);
-    expect(linesOf(result.stdout).filter((line) => line === NOTHING_NEW_LINE)).toHaveLength(1);
-    expect(indexOfLineMatching(result.stdout, NOTHING_NEW_LINE)).toBeLessThan(indexOfLineMatching(result.stdout, BUILD_MERGED_LINE));
+    expect(includesLine(result.stdout, nothingNewFor(Source.LINKEDIN))).toBe(true);
+    expect(new Set(nothingNewLinesIn(result.stdout)).size).toBe(nothingNewLinesIn(result.stdout).length);
+    expect(indexOfLineMatching(result.stdout, NOTHING_NEW)).toBeLessThan(indexOfLineMatching(result.stdout, BUILD_MERGED_LINE));
     expect(lastLineOf(result.stdout)).toBe(summaryLineFor(0));
     // And Gmail never heard from it, the build read the Sheet and found nothing to send, and nothing on disk or in the Sheet moved
     expect(week.gmail.requests).toHaveLength(0);
@@ -111,7 +116,7 @@ describe('@driving_adapter harvest update brings the cache and the Google Sheet 
     expect(result.status, result.stderr).toBe(0);
     expect(includesLine(result.stdout, FETCHED_DAY_LINE(YESTERDAY))).toBe(true);
     expect(result.stdout).toContain('0 message(s)');
-    expect(includesLine(result.stdout, NOTHING_NEW_LINE)).toBe(false);
+    expect(includesLine(result.stdout, nothingNewFor(Source.LINKEDIN))).toBe(false);
     expect(lastLineOf(result.stdout)).toBe(summaryLineFor(1));
     expect(coveredDays(week)).toEqual([`2026-09-07..${YESTERDAY}`]);
   }, SLOW);
@@ -128,7 +133,7 @@ describe('@driving_adapter harvest update brings the cache and the Google Sheet 
     const second = await operatorRunsUpdate(week);
     // Then it says nothing new, closes with zero days, and asks Gmail nothing
     expect(second.status, second.stderr).toBe(0);
-    expect(includesLine(second.stdout, NOTHING_NEW_LINE)).toBe(true);
+    expect(includesLine(second.stdout, nothingNewFor(Source.LINKEDIN))).toBe(true);
     expect(lastLineOf(second.stdout)).toBe(summaryLineFor(0));
     expect(week.gmail.requests).toHaveLength(gmailRequestsAfterFirst);
     expect(week.sheets.requestsTo('batch-update')).toHaveLength(batchesAfterFirst);

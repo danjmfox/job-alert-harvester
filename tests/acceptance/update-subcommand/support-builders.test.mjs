@@ -19,6 +19,7 @@ import {
   USUAL_CACHED,
   USUAL_WAITING,
   WEEK_FILES_UNIVERSE,
+  WELCOME_BASELINE_FROM,
   WEEK_UNIVERSE,
   YESTERDAY,
   aDeadPid,
@@ -111,7 +112,10 @@ describe('the week an operator has', () => {
     expect(week.waitingIds).toEqual(['alert-0002']);
     expect(new Set([...week.cachedIds, ...week.waitingIds]).size).toBe(3);
     const ledger = JSON.parse(readFileSync(ledgerPathOf(week), 'utf8'));
-    expect(ledger).toEqual([expect.objectContaining({ source: 'linkedin', from: '2026-09-07', to: '2026-09-08', messageCount: 2 })]);
+    expect(ledger).toEqual([
+      expect.objectContaining({ source: 'linkedin', from: '2026-09-07', to: '2026-09-08', messageCount: 2 }),
+      expect.objectContaining({ source: 'wttj', from: WELCOME_BASELINE_FROM, to: YESTERDAY }),
+    ]);
     expect(observeWeek(week)['cache.messageIds']).toEqual(week.cachedIds);
     expect(week.gmail.requests).toHaveLength(0);
     expect(week.sheets.requests).toHaveLength(0);

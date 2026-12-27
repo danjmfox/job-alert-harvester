@@ -1,11 +1,14 @@
 ---
 id: DR-0028
-status: proposed
+status: accepted
 dateCreated: 2026-12-16
 domain: job-alert-harvester
 refines: DR-0016
 relatedTo: [DR-0006, DR-0018, DR-0022, DR-0023]
 changelog:
+  - date: 2026-12-16
+    version: 1.0.0
+    note: Accepted by the human on 2026-12-16 by merging pull request 32.
   - date: 2026-12-16
     version: 0.1.0
     note: Drafted by the DESIGN wave of release R3 of welcome-to-the-jungle-source (US-04). It records DDD-12 and DDD-17, which the human accepted on 2026-10-27, and settles the order, the wording and the stage names that follow from them. Not accepted.

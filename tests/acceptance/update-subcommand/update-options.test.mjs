@@ -10,14 +10,14 @@ import {
   BUILD_DRY_RUN_HEADING,
   BUILD_MERGED_LINE,
   CliRefusal,
-  DRY_RUN_LINE,
-  NOTHING_NEW_LINE,
   Role,
   Search,
+  Source,
   SUMMARY_LINE,
   TODAY,
   UpdateRefusal,
   WEEK_FILES_UNIVERSE,
+  WELCOME_BASELINE_FROM,
   YESTERDAY,
   YIELD_HEADING_PREFIX,
   anAlertOn,
@@ -28,10 +28,12 @@ import {
   dryRunLineFor,
   includesLine,
   lastLineOf,
+  nothingNewFor,
   observeWeek,
   observeWeekFiles,
   operatorRuns,
   operatorRunsUpdate,
+  previewedRangeIn,
   summaryLineFor,
   theUsualWeek,
   useWorkspaceCleanup,
@@ -120,7 +122,7 @@ describe('@driving_adapter harvest update --from chooses where the fetch starts'
       const result = await operatorRunsUpdate(week, '--from', day);
       // Then nothing new is reported, Gmail is never asked, the build runs, and yesterday stays unfetched
       expect(result.status, result.stderr).toBe(0);
-      expect(includesLine(result.stdout, NOTHING_NEW_LINE)).toBe(true);
+      expect(includesLine(result.stdout, nothingNewFor(Source.LINKEDIN))).toBe(true);
       expect(includesLine(result.stdout, BUILD_MERGED_LINE)).toBe(true);
       expect(lastLineOf(result.stdout)).toBe(summaryLineFor(0));
       expect(week.gmail.requests).toHaveLength(0);
@@ -176,12 +178,12 @@ describe('@driving_adapter harvest update refuses a command line the option tabl
 describe('@driving_adapter harvest update refuses to guess where to start from an empty ledger', () => {
   it('@error with no ledger at all update refuses update.no-baseline, points to fetch --from, and reaches no service', async () => {
     const week = anOperatorsWeek({ workspace: aScratchWorkspace(), cached: [anAlertOn('2026-09-07', { first: 1 })], waiting: [anAlertOn(YESTERDAY, { first: 2 })], covered: null });
-    await expectARefusalThatChangesNothing(week, [], UpdateRefusal.NO_BASELINE, { extra: ['fetch --from'] });
+    await expectARefusalThatChangesNothing(week, [], UpdateRefusal.NO_BASELINE, { extra: ['--from <day> --to <day>'] });
   }, SLOW);
 
   it('@error a ledger that exists and is empty refuses the same way', async () => {
     const week = anOperatorsWeek({ workspace: aScratchWorkspace(), cached: [anAlertOn('2026-09-07', { first: 1 })], waiting: [anAlertOn(YESTERDAY, { first: 2 })], covered: [] });
-    await expectARefusalThatChangesNothing(week, [], UpdateRefusal.NO_BASELINE, { extra: ['fetch --from'] });
+    await expectARefusalThatChangesNothing(week, [], UpdateRefusal.NO_BASELINE, { extra: ['--from <day> --to <day>'] });
   }, SLOW);
 
   it('@error a ledger that covers only another source gives linkedin no baseline', async () => {
@@ -190,18 +192,25 @@ describe('@driving_adapter harvest update refuses to guess where to start from a
       cached: [anAlertOn('2026-09-07', { first: 1 })],
       waiting: [anAlertOn(YESTERDAY, { first: 2 })],
       covered: [{ from: '2026-09-01', to: '2026-09-08', source: 'glassdoor' }],
+      welcomeCovered: null,
     });
-    await expectARefusalThatChangesNothing(week, [], UpdateRefusal.NO_BASELINE, { extra: ['fetch --from'] });
+    await expectARefusalThatChangesNothing(week, [], UpdateRefusal.NO_BASELINE, { extra: ['--from <day> --to <day>'] });
   }, SLOW);
 
   it('@error a preview refuses the same way: update --dry-run with an empty ledger is update.no-baseline', async () => {
     const week = anOperatorsWeek({ workspace: aScratchWorkspace(), cached: [anAlertOn('2026-09-07', { first: 1 })], covered: [] });
-    await expectARefusalThatChangesNothing(week, ['--dry-run'], UpdateRefusal.NO_BASELINE, { extra: ['fetch --from'] });
+    await expectARefusalThatChangesNothing(week, ['--dry-run'], UpdateRefusal.NO_BASELINE, { extra: ['--from <day> --to <day>'] });
   }, SLOW);
 
   it('@error once the operator has backfilled with fetch --from, update has a baseline and runs', async () => {
     // Given an operator whose first update was refused for want of a baseline
-    const week = anOperatorsWeek({ workspace: aScratchWorkspace(), cached: [anAlertOn('2026-09-07', { first: 1 })], waiting: [anAlertOn(YESTERDAY, { first: 2 })], covered: [] });
+    const week = anOperatorsWeek({
+      workspace: aScratchWorkspace(),
+      cached: [anAlertOn('2026-09-07', { first: 1 })],
+      waiting: [anAlertOn(YESTERDAY, { first: 2 })],
+      covered: [],
+      welcomeCovered: [{ from: WELCOME_BASELINE_FROM, to: YESTERDAY }],
+    });
     const refused = await operatorRunsUpdate(week);
     expect(refused.status).toBe(1);
     // When the operator runs the fetch the refusal pointed to, for the 7th and 8th, and then update again
@@ -273,15 +282,15 @@ describe('@driving_adapter harvest update --dry-run shows what a run would do an
     const week = theUsualWeek(aScratchWorkspace());
     const preview = await operatorRunsUpdate(week, '--dry-run');
     expect(preview.status, preview.stderr).toBe(0);
-    const previewed = preview.stdout.split('\n').map((line) => DRY_RUN_LINE.exec(line)).find(Boolean);
-    expect(Number(previewed[3])).toBe(1);
+    const previewed = previewedRangeIn(preview.stdout, Source.LINKEDIN);
+    expect(previewed.uncoveredDays).toBe(1);
     const cacheAfterPreview = observeWeek(week)['cache.messageIds'];
     expect(cacheAfterPreview).toEqual(week.cachedIds);
     // When the operator runs it for real
     const result = await operatorRunsUpdate(week);
     // Then it fetches exactly the days the preview counted, and the Sheet gets the adverts the preview did not write
     expect(result.status, result.stderr).toBe(0);
-    expect(lastLineOf(result.stdout)).toBe(summaryLineFor(Number(previewed[3])));
+    expect(lastLineOf(result.stdout)).toBe(summaryLineFor(previewed.uncoveredDays));
     expect(observeWeek(week)['sheet.jobKeys']).toEqual(expect.arrayContaining(week.waitingAdvertKeys));
   }, SLOW);
 });
