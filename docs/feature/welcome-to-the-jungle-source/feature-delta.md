@@ -1768,3 +1768,70 @@ No Gmail, Sheets or credential access and no `.cache/` read: the one `@real-io` 
 - Unverified here: that the real digests the dogfood run read as blank now fill their annual cells. That needs one real run over the cached mail, which this wave did not do and could not, having no access to it.
 - The DISTILL gaps stand unchanged: fractional and `M` figures, a pound sign written as a character reference, the raw salary text DDD-14 keeps having no field at any port, and a pay line stated on the second detail line.
 - Still open from DISTILL: whether a committed fixture should carry the labelled form, so the shape real mail sends is represented in `fixtures/wttj/` and not only in a support module.
+
+## Wave: DISTILL / [REF] Release R3 Acceptance Tests (US-04, update over every registered source)
+
+Doc type: Reference. Scope: US-04 (the 05:30 update brings both sources into the Sheet) and DR-0028 (update plans every registered source before it fetches any, accepted), rules 1 to 11. Date: 2026-12-16. Branch `test/r3-update-every-source`, cut from `main`. Nothing under `src/` was written, nothing was committed, and no existing test, support module or fixture was edited. No test calls Gmail, Sheets or any real host, and no real credential or `.cache/` was read: `update`, `install` and `status` run as real subprocesses over the Gmail and Sheets loopback fakes, every alert and digest is invented, and every host is `example.invalid`. Reconciliation passed, 0 contradictions: DR-0028 refines DR-0016 (update owns the sequence) and leaves DR-0018 (one scheduled job), DR-0022 (coverage commit) and DR-0023 (registry routing) in force. Paradigm functional; example-only at the subprocess layer (Mandate 11).
+
+### [REF] Scenario list with tags
+
+Two new files, 24 tests, 21 RED (held as `it.skip`), 3 green.
+
+| DR-0028 rule / AC | Tests | Tags | Status |
+|---|---|---|---|
+| 1, 4, 5 and AC-1: both sources fetched, a line each, one build | yesterday fetched for both senders in registry order, both their adverts in the Jobs tab, one closing total of 2 | `@driving_adapter`, `@real-io` | 1 RED |
+| AC-1: every source is fetched before the build | Gmail finished with before the Sheet is first touched, one data batch | `@driving_adapter` | 1 green |
+| 4: a quiet source names itself | the new source reports nothing new once, LinkedIn's day is reported, the build still runs, Gmail is asked nothing for the quiet source | `@error` | 1 RED |
+| 5: the total sums the sources | a calendar day fetched for both counts twice (2 and 2 per source, closing total 4) | `@driving_adapter` | 1 RED |
+| 6 and AC-2: a source's failure stops the run and is named | the new source's fetch refused (`gmail.unauthorized`): exit 1, one stage-failed line naming `fetch wttj`, no build, LinkedIn's day kept; a refused LinkedIn fetch leaves the new source unasked and uncovered | `@error` | 2 RED |
+| 6 and AC-2: an interrupted fetch keeps its days and resumes | Gmail's quota (429) from the 8th: the 7th stays committed, nothing is built, and the next run resumes LinkedIn at the 8th, fetches the new source from the 7th, and builds (closing total 5) | `@error` | 1 RED |
+| 4: the per-source lines survive a failed build | both sources' lines stay on stdout, stderr ends with the build named and the fetch kept, no closing line | `@error` | 1 RED |
+| 3, AC-3 and AC-7: an unseeded source is explained | one unseeded source refuses before any Gmail call with `wttj has no fetched days to start from; run harvest fetch --source wttj --from <day> --to <day> first`, and nothing in the workspace moves; both unseeded are named in one line, LinkedIn first, with the command form once; a preview refuses the same way | `@error` | 3 RED |
+| 2: `--from` overrides every source | LinkedIn asked only for its uncovered day, the unseeded source for the three days from the start given, closing total 4 | `@driving_adapter` | 1 RED |
+| 7 and AC-4: the preview reports per source | one line per source in registry order before the build's preview, no Gmail request, no write, `.cache/` byte-identical; each source's uncovered days counted from its own coverage | `@error` | 2 RED |
+| 1: the ledger is read before any fetch | a real run over a ledger that is a directory, and over one holding text that is not a ledger, stops at `plan stopped at ledger.unreadable`, reaching no service | `@error` | 2 RED |
+| 1: planning precedes the mailbox | a new source with only old mail still has its quiet day covered and the run still builds | `@driving_adapter` | 1 RED |
+| 8 and AC-6: `status` and `install` warn per source | status warns naming the unseeded source with both ends of the remedy; status warns once per source on an empty ledger; status says nothing when every source is seeded; status reports a ledger it cannot read as `ledger.unreadable` and advises restoring it (two spoilings); install warns naming the source and still writes both files; install says nothing when every source is seeded | `@error` | 5 RED, 2 green |
+
+Counts by status: `tests/acceptance/update-subcommand/update-every-source.test.mjs` 17 tests, 16 RED, 1 green; `tests/acceptance/install-subcommand/unseeded-source-warning.test.mjs` 7 tests, 5 RED, 2 green. Tests that are error, edge or preservation cases: 19 of 24. AC-5 (the real 05:30 run after release) is Dan's own observation and has no test here.
+
+### [REF] Driving ports, fixtures and support
+
+Ports, all already used by this feature: `harvest update [--from <day>] [--dry-run]`, `harvest install` and `harvest status`, each a real subprocess through the production composition root, against one loopback origin serving the Gmail and Sheets fakes, with the clock stopped at 07:30 UTC on 10 September 2026 by a `node --import` preload. No new driven adapter and no new seam.
+
+New support, one file, `tests/acceptance/update-subcommand/support/every-source-week.mjs`: a week of both registered sources (LinkedIn alerts with a plain-text part beside Welcome to the Jungle digests with an HTML part only, cached or waiting, each source's ledger interval seeded on its own), the per-source wording DR-0028 pins, and observers that read each source's coverage, the days Gmail was asked for on each source's behalf, and the Jobs tab's rows by their Source label. Digests come from the 13 invented records under `fixtures/wttj/` through `aDigest`; no fixture was added or edited. The existing `update-domain-types.mjs` is untouched, so every existing update test keeps the single-source wording it pins until DELIVER.
+
+### [REF] Test status
+
+`npx vitest run` on the two new files: 24 tests, 3 passed, 21 skipped, under 1 s. Before being held as `it.skip`, each of the 21 was run enabled and observed failing on a public assertion about behaviour that does not exist yet: the per-source `fetched <n> day(s)` and `nothing new` lines are absent (5 tests), the stage word carries no source (2), the preview line carries no source (2), the run exits 0 where DR-0028 says it must refuse or stop (3), the no-baseline refusal names no source (1, `indexOf` −1), `--from` reaches only LinkedIn so the new source is asked for no day (1), the unreadable ledger is still the `fetch` stage (2), the quiet new source is never fetched (1), and `status` and `install` print no warning naming a source and no `ledger.unreadable` line (5, each an empty warning list). None failed on an import, a collection, a fixture or a setup error; every refusal case still exited as it does today with the report or the Sheet intact. Full suite after holding: see the DELIVER note below.
+
+### [REF] Pinned wording and decisions (flagged for human review)
+
+DR-0028 states each line; these tests pin the exact text, with no colon after the source id.
+
+1. `harvest update: <source> fetched <n> day(s)` and `harvest update: <source> nothing new from Gmail` (rule 4).
+2. `harvest update --dry-run: <source> would fetch <from>..<to>, <n> uncovered day(s)` (rule 7).
+3. `update.stage-failed: fetch <source> stopped at <code>: <detail>`; `lock`, `plan` and `build` keep their single word (rule 6).
+4. The one-source remedy verbatim, and `run harvest fetch --source <id> --from <day> --to <day> first for each of them` when several are unseeded (rule 3).
+5. `install` and `status` give `run harvest fetch --source <id> --from <day> --to <day>` (rule 8). The `status` line for a ledger it cannot read is pinned only as: one stderr line naming `ledger.unreadable`, matching `/restor/i`, and no `update.no-baseline`. The exact sentence is left to DELIVER.
+6. A real run over an unreadable ledger is the `plan` stage (rule 1), which reverses DR-0016 version 1.1.0.
+
+### [REF] Left for DELIVER and the human
+
+Existing assertions that change with the code (DR-0028 rule 9), none touched here:
+
+| File and lines | What changes |
+|---|---|
+| `tests/acceptance/update-subcommand/support/update-domain-types.mjs:55, 60, 61` | `NOTHING_NEW_LINE`, `dryRunLineFor` and `DRY_RUN_LINE` gain the source; `summaryLineFor` and `SUMMARY_LINE` (57, 58) are unchanged |
+| `update-rulings.test.mjs:139, 146, 155` | `expectTheFetchStoppedAtTheLedger` and its two tests move from the `fetch` stage to `plan`, in the assertion and the test name |
+| `update-rulings.test.mjs:120, 223` | the dry-run and nothing-new assertions take the new wording |
+| `update-options.test.mjs:123, 226, 256, 268, 276` | the nothing-new and dry-run assertions take the new wording |
+| `update-options.test.mjs:175-200` (four tests) | the `fetch --from` substring the new remedy extends |
+| `update-sequence.test.mjs:93, 114, 131` and `update-fails-closed.test.mjs:195, 196` | the nothing-new assertions take the new wording |
+| `support/update-domain-types.mjs:131-132` (`theUsualWeek`) | every week the update tests build must give each registered source a covered interval and some mail, the new source's interval ending on the same day as LinkedIn's, so the existing day counts stand |
+| `install-subcommand/support/install-domain-types.mjs:152` and `support-builders.test.mjs:142` | `anInstallation`'s `covered` ledger needs a `wttj` interval too, and the builder test that asserts its one LinkedIn interval follows it; without it `status.test.mjs:114`, `install-refusals.test.mjs:244` and `install-writes-files.test.mjs:93` would see a new warning on stderr |
+| `install-subcommand/status.test.mjs:226` | the log fixture still passes (it reads the last line only) but stops being a faithful sample; update it with the rest |
+
+Also for DELIVER: enable the 21 held tests one at a time (`grep -rn "it\.skip" tests/acceptance/update-subcommand tests/acceptance/install-subcommand` must be empty at release), and carry DR-0028 rule 11's document changes (`docs/reference/cli.md`, `docs/reference/refusals.md`, `docs/how-to/run-update-on-a-schedule.md`, and DR-0016's changelog entry).
+
+Not done here and not testable offline: AC-5, the real 05:30 run; and DR-0028 rule 10's backfill condition, which is the human's own check on `.cache/coverage.json` in the scheduled checkout before this branch merges.

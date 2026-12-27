@@ -1,226 +1,447 @@
 // @contract-shape:bounded-change
-// US-04 (the 05:30 update brings both sources into the Sheet): DDD-12 (`update` loops every source) and DDD-17 (a source's
-// failure blocks the Sheet build). The run plans every source first, fetches each in turn (linkedin, then wttj), builds once
-// and only when every fetch succeeded, reports per source, and takes `--from` as every source's start day. Subprocess layer:
-// each case is a named example (Mandate 11); the Gmail and Sheets fakes serve both senders and script the failures.
+// US-04 (the 05:30 update brings both sources into the Sheet) and DR-0028 (update plans every registered source before it
+// fetches any): one `harvest update` plans every source in the registry from one read of the ledger, fetches each in
+// registry order, reports a line per source, and builds the Sheet once if every fetch succeeded. Any source's failure
+// stops the run before the build and names that source. The week holds both senders' mail: LinkedIn alerts with a
+// plain-text part and Welcome to the Jungle digests with an HTML part only, all synthetic, every host example.invalid.
+// Subprocess layer: each case is a named example (Mandate 11); the Gmail and Sheets fakes script the faults. The clock is
+// stopped at 07:30 UTC on 10 September 2026, so yesterday is the 9th.
+//
+// This file pins the per-source wording DR-0028 rules 3 to 7 introduce; the single-source wording the existing update
+// tests pin is left untouched until DELIVER (DR-0028 rule 9, and the DISTILL R3 list in the feature delta).
 import { describe, expect, it } from 'vitest';
-import { assertStateDelta, unchanged } from '../../common/state-delta.mjs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { assertStateDelta, setTo, unchanged } from '../../common/state-delta.mjs';
 import { forbiddenFor, rateLimited } from '../gmail-api-source/support/gmail-fake.mjs';
 import {
+  AN_OLD_DIGEST_IN_THE_MAILBOX,
+  BUILD_DRY_RUN_HEADING,
   BUILD_MERGED_LINE,
-  DRY_RUN_LINE,
-  RetryRefusal,
+  EVERY_SOURCE_FILES_UNIVERSE,
+  EVERY_SOURCE_UNIVERSE,
+  KEEPS_THE_FETCH,
+  NO_BASELINE_FOR_EACH,
+  REGISTRY_ORDER,
+  Role,
+  STAGE_FAILED_PREFIX,
   SUMMARY_LINE,
+  Search,
   Source,
   THE_THREE_CARD_JOBS,
   UpdateRefusal,
-  WELCOME_BASELINE_FROM,
-  WELCOME_LABEL,
-  WEEK_FILES_UNIVERSE,
+  RetryRefusal,
+  WelcomeAlert,
   YESTERDAY,
-  aDigestOn,
+  aDigest,
   aScratchWorkspace,
   anAlertOn,
-  anOperatorsWeek,
+  anEverySourceWeek,
   coveredDaysOf,
-  coveringFor,
-  daysGmailWasAskedFor,
-  dryRunLineForSource,
+  daysAskedForBySource,
+  dryRunLineFor,
+  fetchedLineFor,
   gmailListingFailsForSource,
+  gmailListingFailsFrom,
+  gmailWasAskedAbout,
   includesLine,
+  indexOfLineMatching,
   jobsInTheSheetFrom,
   lastLineOf,
+  ledgerPathOf,
   linesOf,
+  noBaselineDetailFor,
   nothingNewLineFor,
-  observeWeek,
-  observeWeekFiles,
+  observeEverySourceWeek,
+  observeEverySourceWeekFiles,
   operatorRunsUpdate,
+  sheetRejectsTheDataBatch,
+  sourceOrderOf,
+  stageFailedForSource,
   stageFailedLinesIn,
-  stageStoppedAt,
   summaryLineFor,
   useWorkspaceCleanup,
-} from './support/update-domain-types.mjs';
+} from './support/every-source-week.mjs';
 
 useWorkspaceCleanup();
 
-const SLOW = 60_000;
-const FIRST_DAY = '2026-09-07';
-const AN_OLD_DIGEST_IN_THE_MAILBOX = Object.freeze(aDigestOn('2026-08-05', { id: 'd16e5700000000a9' }));
+const SLOW = 40_000;
+const SEVENTH = '2026-09-07';
+const EIGHTH = '2026-09-08';
+const CARDS_IN_THE_WAITING_DIGEST = THE_THREE_CARD_JOBS.length;
+const holdsThat = (description, holds) => ({ description, holds });
+const grew = (what) => holdsThat(what, (before, after) => after > before);
 const allUnchanged = (names) => Object.fromEntries(names.map((name) => [name, unchanged()]));
-const grew = (what) => ({ description: what, holds: (before, after) => after > before });
-const buildLinesIn = (stdout) => linesOf(stdout).filter((line) => line === BUILD_MERGED_LINE);
-const dryRunLinesIn = (stdout) => linesOf(stdout).filter((line) => DRY_RUN_LINE.test(line));
 
-/** Both sources covered to the 8th: linkedin's alert and a Welcome digest wait for yesterday, and the Sheet holds no rows yet. */
-const aWeekWithNewMailInBothSources = () =>
-  anOperatorsWeek({
+/** Both sources covered through the 8th, each with one of yesterday's messages waiting in the mailbox, and the Sheet holding the cache. */
+const aMorningWithBothSources = (overrides = {}) =>
+  anEverySourceWeek({
     workspace: aScratchWorkspace(),
-    cached: [anAlertOn(FIRST_DAY, { first: 1 })],
-    waiting: [anAlertOn(YESTERDAY, { first: 2 })],
-    covered: [{ from: FIRST_DAY, to: '2026-09-08' }],
-    welcomeCovered: [{ from: WELCOME_BASELINE_FROM, to: '2026-09-08' }],
-    welcomeWaiting: [aDigestOn(YESTERDAY, { id: 'd16e5700000000b1' })],
-    sheet: 'headers-only',
+    cachedAlerts: [anAlertOn(SEVENTH, { first: 1 }), anAlertOn(EIGHTH, { search: Search.REGIONAL, first: 2, titles: [Role.SCRUM] })],
+    cachedDigests: [aDigest(WelcomeAlert.ONE_CARD, { on: EIGHTH })],
+    waitingAlerts: [anAlertOn(YESTERDAY, { first: 3, titles: [Role.COACH, Role.ANALYST] })],
+    waitingDigests: [aDigest(WelcomeAlert.THREE_CARDS, { on: YESTERDAY })],
+    covered: [
+      { from: SEVENTH, to: EIGHTH },
+      { source: Source.WELCOME, from: SEVENTH, to: EIGHTH },
+    ],
+    ...overrides,
   });
 
-describe('@driving_adapter harvest update brings every source into one Sheet', () => {
-  it.skip('both sources have new mail: each is fetched and covered to yesterday, the Sheet gains the Welcome adverts, and the Sheet is built once', async () => {
-    // Given both sources are covered to the 8th and each has a message waiting for yesterday
-    const week = aWeekWithNewMailInBothSources();
-    const before = observeWeek(week);
-    // When the scheduled update runs
+/** Only LinkedIn has ever been fetched: its ledger runs to the 8th, the new source has no interval, and both have mail waiting. */
+const aMorningWithTheNewSourceUnseeded = (overrides = {}) =>
+  anEverySourceWeek({
+    workspace: aScratchWorkspace(),
+    cachedAlerts: [anAlertOn(SEVENTH, { first: 1 }), anAlertOn(EIGHTH, { search: Search.REGIONAL, first: 2, titles: [Role.SCRUM] })],
+    waitingAlerts: [anAlertOn(YESTERDAY, { first: 3, titles: [Role.COACH] })],
+    waitingDigests: [aDigest(WelcomeAlert.THREE_CARDS, { on: SEVENTH }), aDigest(WelcomeAlert.ONE_CARD, { on: YESTERDAY })],
+    covered: [{ from: SEVENTH, to: EIGHTH }],
+    ...overrides,
+  });
+
+describe('@driving_adapter harvest update brings every registered source into the Sheet in one run (US-04, AC-1, DR-0028 rules 1, 4 and 5)', () => {
+  it.skip('@driving_adapter @real-io Operator runs update and finds yesterday fetched for both senders, a line each, and one Sheet holding both their adverts', async () => {
+    // Given both sources are covered through the 8th and each has one of yesterday's messages waiting in the mailbox
+    const week = aMorningWithBothSources();
+    const before = observeEverySourceWeek(week);
+    // When the operator runs update
     const result = await operatorRunsUpdate(week);
-    // Then it succeeds, closes with the two days fetched across the sources, and built the Sheet exactly once
+    // Then it succeeds, reports LinkedIn then the new source, and closes with the two days as one total
     expect(result.status, result.stderr).toBe(0);
+    expect(includesLine(result.stdout, fetchedLineFor(Source.LINKEDIN, 1))).toBe(true);
+    expect(includesLine(result.stdout, fetchedLineFor(Source.WELCOME, 1))).toBe(true);
+    expect(indexOfLineMatching(result.stdout, fetchedLineFor(Source.LINKEDIN, 1))).toBeLessThan(indexOfLineMatching(result.stdout, fetchedLineFor(Source.WELCOME, 1)));
+    expect(indexOfLineMatching(result.stdout, fetchedLineFor(Source.WELCOME, 1))).toBeLessThan(indexOfLineMatching(result.stdout, BUILD_MERGED_LINE));
     expect(lastLineOf(result.stdout)).toBe(summaryLineFor(2));
-    expect(buildLinesIn(result.stdout)).toHaveLength(1);
-    // And Gmail was asked for yesterday for each source, and each source's ledger now runs to yesterday
-    expect(daysGmailWasAskedFor(week, Source.LINKEDIN)).toEqual([YESTERDAY]);
-    expect(daysGmailWasAskedFor(week, Source.WELCOME)).toEqual([YESTERDAY]);
-    expect(coveredDaysOf(week, Source.LINKEDIN)).toEqual([`${FIRST_DAY}..${YESTERDAY}`]);
-    expect(coveredDaysOf(week, Source.WELCOME)).toEqual([`${WELCOME_BASELINE_FROM}..${YESTERDAY}`]);
-    // And the Jobs tab holds the digest's adverts under the Welcome to the Jungle source
-    expect(jobsInTheSheetFrom(week, WELCOME_LABEL)).toEqual(expect.arrayContaining([...THE_THREE_CARD_JOBS]));
-    assertStateDelta(before, observeWeek(week), {
-      universe: ['cache.messageIds', 'ledger.coverage', 'sheet.jobKeys'],
+    // And Gmail was asked for yesterday on behalf of each source, in registry order
+    expect(sourceOrderOf(week)).toEqual([...REGISTRY_ORDER]);
+    expect(daysAskedForBySource(week, Source.LINKEDIN)).toEqual([YESTERDAY]);
+    expect(daysAskedForBySource(week, Source.WELCOME)).toEqual([YESTERDAY]);
+    // And both messages are cached, each source is covered through yesterday, and the Sheet gained the adverts of both
+    assertStateDelta(before, observeEverySourceWeek(week), {
+      universe: EVERY_SOURCE_UNIVERSE,
       expected: {
-        'cache.messageIds': {
-          description: "yesterday's alert and yesterday's digest cached",
-          holds: (b, a) => a.length === b.length + 2 && [...week.waitingIds, ...week.welcomeWaitingIds].every((id) => a.includes(id)),
-        },
-        'ledger.coverage': coveringFor(Source.WELCOME, `${WELCOME_BASELINE_FROM}..${YESTERDAY}`),
-        'sheet.jobKeys': { description: 'the adverts of both sources appended', holds: (b, a) => a.length > b.length },
+        'cache.messageIds': setTo([...week.cachedIds, ...week.waitingIds].sort()),
+        'ledger.linkedin': setTo([`${SEVENTH}..${YESTERDAY}`]),
+        'ledger.wttj': setTo([`${SEVENTH}..${YESTERDAY}`]),
+        'sheet.jobKeys': holdsThat(
+          `the ${week.waitingAlertKeys.length} LinkedIn adverts and the ${CARDS_IN_THE_WAITING_DIGEST} cards of the waiting digest appended`,
+          (was, now) => now.length === was.length + week.waitingAlertKeys.length + CARDS_IN_THE_WAITING_DIGEST && week.waitingAlertKeys.every((key) => now.includes(key)),
+        ),
+        'sheet.writeRequests': grew('the data was written'),
+        'gmail.requestCount': grew('Gmail was read'),
+        'sheets.requestCount': grew('the Sheet was read and written'),
       },
     });
+    // And the three jobs the waiting digest advertises are in the Jobs tab under the new source's own name
+    expect(jobsInTheSheetFrom(week, Source.WELCOME)).toEqual(expect.arrayContaining([...THE_THREE_CARD_JOBS]));
   }, SLOW);
 
-  it.skip('only the new source has nothing new: the run says so for that source by name and still builds the Sheet', async () => {
-    // Given linkedin has yesterday's alert waiting, and the Welcome mailbox holds only a digest from a day already covered
-    const week = anOperatorsWeek({
-      workspace: aScratchWorkspace(),
-      cached: [anAlertOn(FIRST_DAY, { first: 1 })],
-      waiting: [anAlertOn(YESTERDAY, { first: 2 })],
-      covered: [{ from: FIRST_DAY, to: '2026-09-08' }],
-      welcomeCovered: [{ from: WELCOME_BASELINE_FROM, to: '2026-09-08' }],
-      welcomeWaiting: [AN_OLD_DIGEST_IN_THE_MAILBOX],
-      sheet: 'headers-only',
-    });
-    // When the scheduled update runs
+  it('no source is fetched after the build starts: Gmail is finished with before the Sheet is first touched, and one data batch is sent', async () => {
+    // Given both sources have one of yesterday's messages waiting
+    const week = aMorningWithBothSources();
+    // When the operator runs update
     const result = await operatorRunsUpdate(week);
-    // Then the nothing-new line names the new source, the Sheet was still built, and linkedin's adverts are in it
+    // Then every Gmail call happened before the first Sheets call, and the Sheet was written once
     expect(result.status, result.stderr).toBe(0);
-    expect(includesLine(result.stdout, nothingNewLineFor(Source.WELCOME))).toBe(true);
-    expect(includesLine(result.stdout, nothingNewLineFor(Source.LINKEDIN))).toBe(false);
-    expect(buildLinesIn(result.stdout)).toHaveLength(1);
-    expect(linesOf(result.stdout).some((line) => SUMMARY_LINE.test(line))).toBe(true);
-    expect(observeWeek(week)['sheet.jobKeys']).toEqual(expect.arrayContaining([...week.waitingAdvertKeys]));
+    const trace = week.front.trace;
+    expect(trace.findLastIndex((entry) => entry.service === 'gmail')).toBeLessThan(trace.findIndex((entry) => entry.service === 'sheets'));
+    expect(week.sheets.requestsTo('batch-update')).toHaveLength(1);
   }, SLOW);
 
-  it.skip('@error the new source\'s listing is refused: the run exits 1 naming the fetch and the source, builds nothing, and keeps the days linkedin committed', async () => {
-    // Given both sources have a message waiting for yesterday, and Gmail refuses every listing for the Welcome sender
-    const week = aWeekWithNewMailInBothSources();
-    gmailListingFailsForSource(week, Source.WELCOME, () => forbiddenFor('forbidden'));
-    // When the scheduled update runs
+  it.skip('@error a source with nothing waiting says so for itself, and the run still fetches the other and builds', async () => {
+    // Given the new source is already covered through yesterday with nothing waiting, and LinkedIn still has yesterday to fetch
+    const week = anEverySourceWeek({
+      workspace: aScratchWorkspace(),
+      cachedAlerts: [anAlertOn(SEVENTH, { first: 1 }), anAlertOn(EIGHTH, { search: Search.REGIONAL, first: 2, titles: [Role.SCRUM] })],
+      cachedDigests: [aDigest(WelcomeAlert.ONE_CARD, { on: YESTERDAY })],
+      waitingAlerts: [anAlertOn(YESTERDAY, { first: 3, titles: [Role.COACH] })],
+      covered: [
+        { from: SEVENTH, to: EIGHTH },
+        { source: Source.WELCOME, from: SEVENTH, to: YESTERDAY },
+      ],
+    });
+    // When the operator runs update
     const result = await operatorRunsUpdate(week);
-    // Then the failure names the fetch stage, the source it was working on, and Gmail's own code, last on stderr
+    // Then the quiet source is named as having nothing new, once, LinkedIn's day is reported, and the build runs
+    expect(result.status, result.stderr).toBe(0);
+    expect(linesOf(result.stdout).filter((line) => line === nothingNewLineFor(Source.WELCOME))).toHaveLength(1);
+    expect(includesLine(result.stdout, fetchedLineFor(Source.LINKEDIN, 1))).toBe(true);
+    expect(includesLine(result.stdout, BUILD_MERGED_LINE)).toBe(true);
+    expect(lastLineOf(result.stdout)).toBe(summaryLineFor(1));
+    expect(daysAskedForBySource(week, Source.WELCOME)).toEqual([]);
+  }, SLOW);
+
+  it.skip('a calendar day fetched for both sources counts twice in the closing line, and each source\'s own line explains the total', async () => {
+    // Given both sources are covered to the 7th and each has mail waiting for the 8th and for yesterday
+    const week = anEverySourceWeek({
+      workspace: aScratchWorkspace(),
+      cachedAlerts: [anAlertOn(SEVENTH, { first: 1 })],
+      cachedDigests: [aDigest(WelcomeAlert.SALARY_STERLING_RANGE, { on: SEVENTH })],
+      waitingAlerts: [anAlertOn(EIGHTH, { search: Search.REGIONAL, first: 2, titles: [Role.SCRUM] }), anAlertOn(YESTERDAY, { first: 3, titles: [Role.COACH] })],
+      waitingDigests: [aDigest(WelcomeAlert.THREE_CARDS, { on: EIGHTH }), aDigest(WelcomeAlert.ONE_CARD, { on: YESTERDAY })],
+      covered: [
+        { from: SEVENTH, to: SEVENTH },
+        { source: Source.WELCOME, from: SEVENTH, to: SEVENTH },
+      ],
+    });
+    // When the operator runs update
+    const result = await operatorRunsUpdate(week);
+    // Then each source reports its two days and the closing line totals four
+    expect(result.status, result.stderr).toBe(0);
+    expect(includesLine(result.stdout, fetchedLineFor(Source.LINKEDIN, 2))).toBe(true);
+    expect(includesLine(result.stdout, fetchedLineFor(Source.WELCOME, 2))).toBe(true);
+    expect(lastLineOf(result.stdout)).toBe(summaryLineFor(4));
+    expect(daysAskedForBySource(week, Source.LINKEDIN)).toEqual([EIGHTH, YESTERDAY]);
+    expect(daysAskedForBySource(week, Source.WELCOME)).toEqual([EIGHTH, YESTERDAY]);
+    expect(coveredDaysOf(week, Source.WELCOME)).toEqual([`${SEVENTH}..${YESTERDAY}`]);
+  }, SLOW);
+});
+
+describe('@driving_adapter a source that fails stops the morning before the build and is named (US-04, AC-2, DR-0028 rule 6)', () => {
+  it.skip('@error the new source\'s fetch failing stops the run: no build, exit 1, the stage names the new source, and LinkedIn\'s day is kept', async () => {
+    // Given both sources have yesterday waiting, and Gmail refuses every listing of the new source's mail
+    const week = aMorningWithBothSources();
+    gmailListingFailsForSource(week, Source.WELCOME, () => forbiddenFor('forbidden'));
+    // When the operator runs update
+    const result = await operatorRunsUpdate(week);
+    // Then one stage-failed line, last on stderr, names the fetch of that source and Gmail's own code
     expect(result.status).toBe(1);
     expect(stageFailedLinesIn(result.stderr)).toHaveLength(1);
-    expect(lastLineOf(result.stderr)).toMatch(stageStoppedAt('fetch', RetryRefusal.UNAUTHORIZED));
-    expect(lastLineOf(result.stderr)).toContain(Source.WELCOME);
-    // And no build ran, and linkedin keeps the day it had already committed
-    expect(buildLinesIn(result.stdout)).toHaveLength(0);
-    expect(week.sheets.writeRequests()).toHaveLength(0);
-    expect(coveredDaysOf(week, Source.LINKEDIN)).toEqual([`${FIRST_DAY}..${YESTERDAY}`]);
+    expect(lastLineOf(result.stderr).startsWith(stageFailedForSource('fetch', Source.WELCOME))).toBe(true);
+    expect(lastLineOf(result.stderr)).toContain(RetryRefusal.UNAUTHORIZED);
+    // And nothing was built, the Sheet was never reached, and LinkedIn's fetched day is kept and reported
+    expect(includesLine(result.stdout, BUILD_MERGED_LINE)).toBe(false);
+    expect(linesOf(result.stdout).some((line) => SUMMARY_LINE.test(line))).toBe(false);
+    expect(week.sheets.requests).toHaveLength(0);
+    expect(includesLine(result.stdout, fetchedLineFor(Source.LINKEDIN, 1))).toBe(true);
+    expect(coveredDaysOf(week, Source.LINKEDIN)).toEqual([`${SEVENTH}..${YESTERDAY}`]);
+    expect(coveredDaysOf(week, Source.WELCOME)).toEqual([`${SEVENTH}..${EIGHTH}`]);
   }, SLOW);
 
-  it.skip('@error the new source has no ledger and no start day: the run refuses before any fetch, naming the source and the refusal', async () => {
-    // Given linkedin is covered to the 8th and the new source has no coverage at all
-    const week = anOperatorsWeek({
+  it.skip('@error the first source to fail ends the run: a failed LinkedIn fetch leaves the new source unasked and uncovered', async () => {
+    // Given Gmail refuses every listing of LinkedIn's mail
+    const week = aMorningWithBothSources();
+    gmailListingFailsForSource(week, Source.LINKEDIN, () => forbiddenFor('forbidden'));
+    // When the operator runs update
+    const result = await operatorRunsUpdate(week);
+    // Then the failure names LinkedIn's fetch, and the new source was never asked about at all
+    expect(result.status).toBe(1);
+    expect(lastLineOf(result.stderr).startsWith(stageFailedForSource('fetch', Source.LINKEDIN))).toBe(true);
+    expect(gmailWasAskedAbout(week, Source.WELCOME)).toBe(false);
+    expect(coveredDaysOf(week, Source.WELCOME)).toEqual([`${SEVENTH}..${EIGHTH}`]);
+    expect(week.sheets.requests).toHaveLength(0);
+  }, SLOW);
+
+  it.skip('@error a fetch interrupted by Gmail\'s quota keeps the days already committed, and the next run resumes at the first uncovered day', async () => {
+    // Given both sources are covered to the 6th, each has mail waiting for the 7th, 8th and 9th, and Gmail answers any listing from the 8th with a quota refusal
+    const week = anEverySourceWeek({
       workspace: aScratchWorkspace(),
-      cached: [anAlertOn(FIRST_DAY, { first: 1 })],
-      waiting: [anAlertOn(YESTERDAY, { first: 2 })],
-      covered: [{ from: FIRST_DAY, to: '2026-09-08' }],
-      welcomeCovered: null,
-      welcomeWaiting: [AN_OLD_DIGEST_IN_THE_MAILBOX],
+      cachedAlerts: [anAlertOn('2026-09-05', { first: 1 }), anAlertOn('2026-09-06', { search: Search.REGIONAL, first: 2, titles: [Role.SCRUM] })],
+      cachedDigests: [aDigest(WelcomeAlert.SALARY_STERLING_RANGE, { on: '2026-09-06' })],
+      waitingAlerts: [anAlertOn(SEVENTH, { first: 3 }), anAlertOn(EIGHTH, { first: 4, titles: [Role.OWNER] }), anAlertOn(YESTERDAY, { first: 5, titles: [Role.COACH] })],
+      waitingDigests: [
+        aDigest(WelcomeAlert.THREE_CARDS, { on: SEVENTH }),
+        aDigest(WelcomeAlert.ONE_CARD, { on: EIGHTH }),
+        aDigest(WelcomeAlert.SALARY_ABOVE_MINIMUM, { on: YESTERDAY }),
+      ],
+      covered: [
+        { from: '2026-09-05', to: '2026-09-06' },
+        { source: Source.WELCOME, from: '2026-09-05', to: '2026-09-06' },
+      ],
+    });
+    const failing = gmailListingFailsFrom(week, EIGHTH, () => rateLimited());
+    // When the operator runs update
+    const stopped = await operatorRunsUpdate(week);
+    // Then the run stops at LinkedIn's fetch with Gmail's quota code, the 7th stays committed and nothing is built
+    expect(stopped.status).toBe(1);
+    expect(stageFailedLinesIn(stopped.stderr)).toHaveLength(1);
+    expect(lastLineOf(stopped.stderr).startsWith(stageFailedForSource('fetch', Source.LINKEDIN))).toBe(true);
+    expect(lastLineOf(stopped.stderr)).toContain(RetryRefusal.QUOTA_EXHAUSTED);
+    expect(coveredDaysOf(week, Source.LINKEDIN)).toEqual([`2026-09-05..${SEVENTH}`]);
+    expect(coveredDaysOf(week, Source.WELCOME)).toEqual(['2026-09-05..2026-09-06']);
+    expect(week.sheets.requests).toHaveLength(0);
+    // And once Gmail answers again, the next run resumes LinkedIn at the 8th, fetches the new source from the 7th, and builds
+    failing.on = false;
+    const resumed = await operatorRunsUpdate(week);
+    expect(resumed.status, resumed.stderr).toBe(0);
+    expect(daysAskedForBySource(week, Source.LINKEDIN).slice(-2)).toEqual([EIGHTH, YESTERDAY]);
+    expect(daysAskedForBySource(week, Source.WELCOME)).toEqual([SEVENTH, EIGHTH, YESTERDAY]);
+    expect(includesLine(resumed.stdout, fetchedLineFor(Source.LINKEDIN, 2))).toBe(true);
+    expect(includesLine(resumed.stdout, fetchedLineFor(Source.WELCOME, 3))).toBe(true);
+    expect(lastLineOf(resumed.stdout)).toBe(summaryLineFor(5));
+    expect(coveredDaysOf(week, Source.LINKEDIN)).toEqual([`2026-09-05..${YESTERDAY}`]);
+    expect(coveredDaysOf(week, Source.WELCOME)).toEqual([`2026-09-05..${YESTERDAY}`]);
+  }, SLOW);
+
+  it.skip('@error the per-source lines stay on stdout when the build then fails, and the refusal says the fetch is kept', async () => {
+    // Given both sources have yesterday waiting and the Sheet refuses the data batch
+    const week = aMorningWithBothSources();
+    sheetRejectsTheDataBatch(week, () => forbiddenFor('forbidden'));
+    // When the operator runs update
+    const result = await operatorRunsUpdate(week);
+    // Then both sources' lines are still on stdout, and stderr ends with the build named and the fetch kept
+    expect(result.status).toBe(1);
+    expect(includesLine(result.stdout, fetchedLineFor(Source.LINKEDIN, 1))).toBe(true);
+    expect(includesLine(result.stdout, fetchedLineFor(Source.WELCOME, 1))).toBe(true);
+    expect(linesOf(result.stdout).some((line) => SUMMARY_LINE.test(line))).toBe(false);
+    expect(lastLineOf(result.stderr).startsWith(`${STAGE_FAILED_PREFIX} build`)).toBe(true);
+    expect(lastLineOf(result.stderr)).toContain(KEEPS_THE_FETCH);
+  }, SLOW);
+});
+
+describe('@driving_adapter a source with no fetched days is explained before anything is fetched (US-04, AC-3, AC-7, DR-0028 rule 3)', () => {
+  it.skip('@error an unseeded new source refuses before any Gmail call, naming the source and the command that seeds it, both ends included', async () => {
+    // Given only LinkedIn has a ledger interval and the operator gives no start day
+    const week = aMorningWithTheNewSourceUnseeded();
+    const before = observeEverySourceWeekFiles(week);
+    // When the operator runs update
+    const result = await operatorRunsUpdate(week);
+    // Then it refuses for want of a baseline, naming the source and the fetch that seeds it
+    expect(result.status).toBe(1);
+    expect(lastLineOf(result.stderr)).toContain(UpdateRefusal.NO_BASELINE);
+    expect(result.stderr).toContain(noBaselineDetailFor(Source.WELCOME));
+    expect(result.stdout).toBe('');
+    // And neither service was reached and nothing in the workspace moved
+    expect(week.gmail.requests).toHaveLength(0);
+    expect(week.sheets.requests).toHaveLength(0);
+    assertStateDelta(before, observeEverySourceWeekFiles(week), { universe: EVERY_SOURCE_FILES_UNIVERSE, expected: allUnchanged(EVERY_SOURCE_FILES_UNIVERSE) });
+  }, SLOW);
+
+  it.skip('@error both sources unseeded are named together in one refusal, in registry order, with the command form given once', async () => {
+    // Given a ledger that holds no interval at all
+    const week = anEverySourceWeek({
+      workspace: aScratchWorkspace(),
+      waitingAlerts: [anAlertOn(YESTERDAY, { first: 1 })],
+      waitingDigests: [aDigest(WelcomeAlert.THREE_CARDS, { on: YESTERDAY })],
+      covered: [],
       sheet: 'headers-only',
     });
-    // When the scheduled update runs with no start day
+    // When the operator runs update
     const result = await operatorRunsUpdate(week);
-    // Then it refuses for want of a baseline, names the source that has none, and asked Gmail nothing
+    // Then one refusal names both sources, LinkedIn first, and gives the fetch form once
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain(UpdateRefusal.NO_BASELINE);
-    expect(result.stderr).toContain(Source.WELCOME);
+    const refusals = linesOf(result.stderr).filter((line) => line.includes(UpdateRefusal.NO_BASELINE));
+    expect(refusals).toHaveLength(1);
+    expect(refusals[0].indexOf(Source.LINKEDIN)).toBeGreaterThanOrEqual(0);
+    expect(refusals[0].indexOf(Source.LINKEDIN)).toBeLessThan(refusals[0].indexOf(Source.WELCOME));
+    expect(refusals[0]).toContain(NO_BASELINE_FOR_EACH);
     expect(week.gmail.requests).toHaveLength(0);
-    expect(buildLinesIn(result.stdout)).toHaveLength(0);
-    expect(week.sheets.writeRequests()).toHaveLength(0);
   }, SLOW);
 
-  it.skip('a preview names every source with its own range and uncovered days, makes no Gmail request and writes nothing', async () => {
-    // Given both sources have yesterday uncovered
-    const week = aWeekWithNewMailInBothSources();
-    const before = observeWeekFiles(week);
+  it.skip('@error a preview refuses the same way, naming the unseeded source', async () => {
+    // Given only LinkedIn has a ledger interval
+    const week = aMorningWithTheNewSourceUnseeded();
+    // When the operator previews the update
+    const result = await operatorRunsUpdate(week, '--dry-run');
+    // Then the preview refuses for want of a baseline, naming the source
+    expect(result.status).toBe(1);
+    expect(lastLineOf(result.stderr)).toContain(UpdateRefusal.NO_BASELINE);
+    expect(result.stderr).toContain(noBaselineDetailFor(Source.WELCOME));
+    expect(result.stdout).toBe('');
+  }, SLOW);
+
+  it.skip('--from gives every source its start day, so the unseeded source is fetched from that day and LinkedIn from where it left off', async () => {
+    // Given only LinkedIn has a ledger interval, running to the 8th, and the new source has digests waiting from the 7th
+    const week = aMorningWithTheNewSourceUnseeded();
+    // When the operator runs update --from 7 September
+    const result = await operatorRunsUpdate(week, '--from', SEVENTH);
+    // Then LinkedIn is asked only for its uncovered day and the new source for the three days from the start given
+    expect(result.status, result.stderr).toBe(0);
+    expect(daysAskedForBySource(week, Source.LINKEDIN)).toEqual([YESTERDAY]);
+    expect(daysAskedForBySource(week, Source.WELCOME)).toEqual([SEVENTH, EIGHTH, YESTERDAY]);
+    expect(includesLine(result.stdout, fetchedLineFor(Source.LINKEDIN, 1))).toBe(true);
+    expect(includesLine(result.stdout, fetchedLineFor(Source.WELCOME, 3))).toBe(true);
+    expect(lastLineOf(result.stdout)).toBe(summaryLineFor(4));
+    expect(coveredDaysOf(week, Source.WELCOME)).toEqual([`${SEVENTH}..${YESTERDAY}`]);
+  }, SLOW);
+});
+
+describe('@driving_adapter harvest update --dry-run previews every source and fetches none of them (US-04, AC-4, DR-0028 rule 7)', () => {
+  it.skip('@error the preview prints one line per source, in registry order, before the build\'s own preview, and makes no Gmail request and no write', async () => {
+    // Given both sources are covered through the 8th with yesterday waiting
+    const week = aMorningWithBothSources();
+    const before = observeEverySourceWeekFiles(week);
     // When the operator runs update --dry-run
     const result = await operatorRunsUpdate(week, '--dry-run');
-    // Then one preview line per source names the range it would fetch and its uncovered day
+    // Then each source's range and uncovered days are printed, LinkedIn first, then the build's preview
     expect(result.status, result.stderr).toBe(0);
-    expect(includesLine(result.stdout, dryRunLineForSource(Source.LINKEDIN, FIRST_DAY, YESTERDAY, 1))).toBe(true);
-    expect(includesLine(result.stdout, dryRunLineForSource(Source.WELCOME, WELCOME_BASELINE_FROM, YESTERDAY, 1))).toBe(true);
-    expect(dryRunLinesIn(result.stdout)).toHaveLength(2);
-    // And Gmail was never contacted and nothing under .cache changed
+    expect(includesLine(result.stdout, dryRunLineFor(Source.LINKEDIN, SEVENTH, YESTERDAY, 1))).toBe(true);
+    expect(includesLine(result.stdout, dryRunLineFor(Source.WELCOME, SEVENTH, YESTERDAY, 1))).toBe(true);
+    expect(indexOfLineMatching(result.stdout, dryRunLineFor(Source.LINKEDIN, SEVENTH, YESTERDAY, 1))).toBeLessThan(
+      indexOfLineMatching(result.stdout, dryRunLineFor(Source.WELCOME, SEVENTH, YESTERDAY, 1)),
+    );
+    expect(indexOfLineMatching(result.stdout, dryRunLineFor(Source.WELCOME, SEVENTH, YESTERDAY, 1))).toBeLessThan(indexOfLineMatching(result.stdout, BUILD_DRY_RUN_HEADING));
+    // And Gmail was never contacted, nothing was written, and every file under .cache is as it was
     expect(week.gmail.requests).toHaveLength(0);
     expect(week.sheets.writeRequests()).toHaveLength(0);
-    assertStateDelta(before, observeWeekFiles(week), {
-      universe: WEEK_FILES_UNIVERSE,
-      expected: { ...allUnchanged(WEEK_FILES_UNIVERSE), 'sheets.requestCount': grew('the Sheet was read for the preview') },
+    assertStateDelta(before, observeEverySourceWeekFiles(week), {
+      universe: EVERY_SOURCE_FILES_UNIVERSE,
+      expected: { ...allUnchanged(EVERY_SOURCE_FILES_UNIVERSE), 'sheets.requestCount': grew('the Sheet was read for the preview') },
     });
   }, SLOW);
 
-  it.skip('only linkedin is seeded: a start day seeds the new source, both are fetched, and the new one is covered from that day', async () => {
-    // Given only the linkedin ledger exists, and each source has a message waiting for yesterday
-    const week = anOperatorsWeek({
+  it.skip('@error the preview counts each source\'s uncovered days from its own coverage', async () => {
+    // Given LinkedIn is covered through the 8th and the new source only for the 5th
+    const week = anEverySourceWeek({
       workspace: aScratchWorkspace(),
-      cached: [anAlertOn(FIRST_DAY, { first: 1 })],
-      waiting: [anAlertOn(YESTERDAY, { first: 2 })],
-      covered: [{ from: FIRST_DAY, to: '2026-09-08' }],
-      welcomeCovered: null,
-      welcomeWaiting: [aDigestOn(YESTERDAY, { id: 'd16e5700000000c1' })],
-      sheet: 'headers-only',
+      cachedAlerts: [anAlertOn(SEVENTH, { first: 1 }), anAlertOn(EIGHTH, { search: Search.REGIONAL, first: 2, titles: [Role.SCRUM] })],
+      cachedDigests: [aDigest(WelcomeAlert.ONE_CARD, { on: '2026-09-05' })],
+      waitingAlerts: [anAlertOn(YESTERDAY, { first: 3, titles: [Role.COACH] })],
+      waitingDigests: [aDigest(WelcomeAlert.THREE_CARDS, { on: YESTERDAY })],
+      covered: [
+        { from: SEVENTH, to: EIGHTH },
+        { source: Source.WELCOME, from: '2026-09-05', to: '2026-09-05' },
+      ],
     });
-    // When the operator runs update with the 8th as the start day
-    const result = await operatorRunsUpdate(week, '--from', '2026-09-08');
-    // Then both sources were fetched from that day and the new source is covered from it
+    // When the operator runs update --dry-run
+    const result = await operatorRunsUpdate(week, '--dry-run');
+    // Then LinkedIn shows one uncovered day from the 7th and the new source four from the 5th
     expect(result.status, result.stderr).toBe(0);
-    expect(daysGmailWasAskedFor(week, Source.LINKEDIN)).toEqual(['2026-09-08', YESTERDAY]);
-    expect(daysGmailWasAskedFor(week, Source.WELCOME)).toEqual(['2026-09-08', YESTERDAY]);
-    expect(coveredDaysOf(week, Source.WELCOME)).toEqual([`2026-09-08..${YESTERDAY}`]);
-    expect(buildLinesIn(result.stdout)).toHaveLength(1);
-    expect(jobsInTheSheetFrom(week, WELCOME_LABEL)).toEqual(expect.arrayContaining([...THE_THREE_CARD_JOBS]));
+    expect(includesLine(result.stdout, dryRunLineFor(Source.LINKEDIN, SEVENTH, YESTERDAY, 1))).toBe(true);
+    expect(includesLine(result.stdout, dryRunLineFor(Source.WELCOME, '2026-09-05', YESTERDAY, 4))).toBe(true);
+    expect(week.gmail.requests).toHaveLength(0);
   }, SLOW);
+});
 
-  it.skip('@error seeding the new source is stopped by a quota refusal partway: the days before it are kept as one range, nothing is built, and the next run finishes the seeding', async () => {
-    // Given neither source has coverage, digests wait for the 7th and 8th, and Gmail refuses the Welcome listings from the 8th on
-    const week = anOperatorsWeek({
-      workspace: aScratchWorkspace(),
-      covered: [],
-      waiting: [anAlertOn(FIRST_DAY, { first: 1 }), anAlertOn('2026-09-08', { first: 2 }), anAlertOn(YESTERDAY, { first: 3 })],
-      welcomeCovered: null,
-      welcomeWaiting: [aDigestOn(FIRST_DAY, { id: 'd16e5700000000d1' }), aDigestOn('2026-09-08', { id: 'd16e5700000000d2' })],
-      sheet: 'headers-only',
-    });
-    const failing = gmailListingFailsForSource(week, Source.WELCOME, () => rateLimited(), { fromDay: '2026-09-08' });
-    // When the operator runs update with the 7th as the start day for every source
-    const stopped = await operatorRunsUpdate(week, '--from', FIRST_DAY);
-    // Then the run exits 1 at the fetch with Gmail's quota code, builds nothing, and the new source keeps the 7th alone as one range
-    expect(stopped.status).toBe(1);
-    expect(lastLineOf(stopped.stderr)).toMatch(stageStoppedAt('fetch', RetryRefusal.QUOTA_EXHAUSTED));
-    expect(buildLinesIn(stopped.stdout)).toHaveLength(0);
-    expect(week.sheets.writeRequests()).toHaveLength(0);
-    expect(coveredDaysOf(week, Source.WELCOME)).toEqual([`${FIRST_DAY}..${FIRST_DAY}`]);
-    // And when Gmail answers again, the next run resumes the seeding and builds
-    failing.on = false;
-    const resumed = await operatorRunsUpdate(week, '--from', FIRST_DAY);
-    expect(resumed.status, resumed.stderr).toBe(0);
-    expect(coveredDaysOf(week, Source.WELCOME)).toEqual([`${FIRST_DAY}..${YESTERDAY}`]);
-    expect(buildLinesIn(resumed.stdout)).toHaveLength(1);
+describe('@driving_adapter harvest update reads the ledger before it fetches anything, so an unreadable ledger is the plan stage (DR-0028 rule 1)', () => {
+  const unreadableLedgers = [
+    [
+      'a ledger place that holds a directory',
+      (week) => {
+        rmSync(ledgerPathOf(week));
+        mkdirSync(ledgerPathOf(week));
+      },
+    ],
+    ['a ledger holding text that is not a ledger', (week) => writeFileSync(ledgerPathOf(week), 'this is not a ledger', 'utf8')],
+  ];
+
+  for (const [label, spoil] of unreadableLedgers) {
+    it.skip(`@error a real run over ${label} stops at the plan, before any Gmail call, and changes nothing`, async () => {
+      // Given the coverage ledger cannot be read
+      const week = aMorningWithBothSources();
+      spoil(week);
+      // When the operator runs update
+      const result = await operatorRunsUpdate(week);
+      // Then the plan is named with the ledger's own code, once, last on stderr, and no service was reached
+      expect(result.status).toBe(1);
+      expect(stageFailedLinesIn(result.stderr)).toHaveLength(1);
+      expect(lastLineOf(result.stderr).startsWith(`${STAGE_FAILED_PREFIX} plan stopped at ledger.unreadable`)).toBe(true);
+      expect(result.stdout).toBe('');
+      expect(week.gmail.requests).toHaveLength(0);
+      expect(week.sheets.requests).toHaveLength(0);
+    }, SLOW);
+  }
+
+  it.skip('@error a mailbox the new source has never written to is still only met at the fetch, after every source has been planned', async () => {
+    // Given both sources are covered through the 8th but the mailbox holds no recent mail from the new source
+    const week = aMorningWithBothSources({ waitingDigests: [AN_OLD_DIGEST_IN_THE_MAILBOX] });
+    // When the operator runs update
+    const result = await operatorRunsUpdate(week);
+    // Then LinkedIn's day is fetched first and the new source's quiet day is covered with no message, so the run still builds
+    expect(result.status, result.stderr).toBe(0);
+    expect(includesLine(result.stdout, fetchedLineFor(Source.LINKEDIN, 1))).toBe(true);
+    expect(includesLine(result.stdout, fetchedLineFor(Source.WELCOME, 1))).toBe(true);
+    expect(lastLineOf(result.stdout)).toBe(summaryLineFor(2));
+    expect(coveredDaysOf(week, Source.WELCOME)).toEqual([`${SEVENTH}..${YESTERDAY}`]);
   }, SLOW);
 });
